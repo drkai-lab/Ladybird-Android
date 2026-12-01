@@ -11,15 +11,32 @@ android {
         applicationId = "org.ladybird.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1-shell"
+        versionCode = 3
+        versionName = "0.1.2-shell"
 
         // The Ladybird engine (LibWeb/LibJS) is not linked yet.
         // See Documentation/AndroidPort.md for the port status.
         buildConfigField("boolean", "ENGINE_LINKED", "false")
     }
 
+    // Fixed debug keystore committed at UI/Android/debug.keystore.
+    // Without this, every CI run signs with a fresh ephemeral debug key
+    // and Android refuses to install the new APK over the previous one
+    // ("App not installed" / signature conflict). This key is debug-only,
+    // its password is public by design, and it must never sign releases.
+    signingConfigs {
+        create("ciDebug") {
+            storeFile = rootProject.file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("ciDebug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
