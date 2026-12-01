@@ -1,0 +1,65 @@
+name: LibWeb Android Port Probe
+
+# Port probe (not a product build): how far does the Ladybird library
+# stack cross-compile for Android today? Builds AK, then LibCore, with
+# the NDK toolchain and records exactly where it stops. Logs are the
+# deliverable. See Documentation/AndroidPort.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/libweb-android-probe.yml'
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Probe cross-compile (AK, then LibCore)
+        shell: bash
+        run: |
+          set +e
+          mkdir -p probe-logs
+          NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+          if [ -z "$NDK" ]; then
+            NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | sort -V | tail -1)
+          fi
+          echo "NDK: $NDK" | tee probe-logs/env.txt
+          ls "$NDK" >> probe-logs/env.txt 2>&1
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version >> probe-logs/env.txt 2>&1
+          cmake --version >> probe-logs/env.txt 2>&1
+          ninja --version >> probe-logs/env.txt 2>&1
+
+          unset VCPKG_ROOT
+          cmake -S . -B Build/android-probe -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_GUI_TARGETS=OFF \
+            > probe-logs/configure.log 2>&1
+          echo "configure exit: $?" | tee probe-logs/result.txt
+
+          cmake --build Build/android-probe --target AK -j"$(nproc)" \
+            > probe-logs/build-ak.log 2>&1
+          echo "AK exit: $?" | tee -a probe-logs/result.txt
+
+          cmake --build Build/android-probe --target LibCore -j"$(nproc)" \
+            > probe-logs/build-libcore.log 2>&1
+          echo "LibCore exit: $?" | tee -a probe-logs/result.txt
+
+          cat probe-logs/result.txt
+          # The probe "passes" if configure succeeded; library results are data.
+          grep -q "configure exit: 0" probe-logs/result.txt
+
+      - name: Upload probe logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: libweb-android-probe-logs
+          path: probe-logs/
+          if-no-files-found: warn

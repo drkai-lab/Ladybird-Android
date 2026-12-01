@@ -13,6 +13,15 @@ Qt-for-Android instructions no longer exist in this repository.
   (`app/src/main/cpp/`), and this document.
 - `.github/workflows/android.yml` — builds the debug APK in CI.
 
+## Direction (decided 2026-12-01)
+
+The GeckoView build below is the interim, user-facing browser. The
+main line of work is porting LibWeb itself to Android; when LibWeb can
+render a page on Android, it replaces GeckoView behind the same UI.
+A CI probe (`.github/workflows/libweb-android-probe.yml`) tracks how
+far the library stack (AK, LibCore, ...) cross-compiles with the NDK
+toolchain, so the port's blockers are measured, not guessed.
+
 ## Interim engine: GeckoView (since v0.2.0)
 
 The shell browses the web today using **GeckoView** (Mozilla's Gecko
