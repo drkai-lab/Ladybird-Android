@@ -48,7 +48,17 @@ API 35, vcpkg at the pinned baseline):
   one-character fix to a latent bug in the never-compiled
   AK_OS_ANDROID branch of EventLoopImplementationUnix.cpp
   (post_event was passed a reference instead of a pointer).
-- Next rung: LibUnicode, LibCrypto, LibGfx (Skia), LibJS, LibWeb.
+- Probe 12: **LibUnicode and LibCrypto build.** Downloads are now
+  cached (a flaky pdfjs distfile download had failed one run).
+- Probe 13: **LibGfx and LibWeb build completely for Android**
+  (liblagom-web.a, 2227 targets). GUI library targets require
+  ENABLE_GUI_TARGETS=ON; the root CMakeLists now skips the desktop
+  Qt UI and its Skia confinement check on Android. LibJS has no
+  standalone target in this configuration — it is folded into
+  LibWeb, Rust parts included.
+- Next rung: the service libraries LibWeb runs through
+  (WebContent, RequestServer, ImageDecoder) and LibWebView, then a
+  host process and the JNI bridge to the Kotlin UI.
 
 ## Interim engine: GeckoView (since v0.2.0)
 
