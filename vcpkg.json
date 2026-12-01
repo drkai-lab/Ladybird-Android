@@ -70,6 +70,14 @@
     },
     {
       "name": "harfbuzz",
+      "platform": "android",
+      "features": [
+        "freetype",
+        "icu"
+      ]
+    },
+    {
+      "name": "harfbuzz",
       "platform": "osx",
       "features": [
         "coretext",
