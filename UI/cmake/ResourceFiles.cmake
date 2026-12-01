@@ -69,6 +69,14 @@ set(WEB_TEMPLATES
 )
 list(TRANSFORM WEB_TEMPLATES PREPEND "${LADYBIRD_SOURCE_DIR}/Base/res/ladybird/templates/")
 
+# Built-in user scripts (see Documentation/AntikeYouTube.md). These are shipped
+# as resources only; a user-script injection hook in the UI process is still
+# pending, so nothing evaluates them automatically yet.
+set(USER_SCRIPT_RESOURCES
+    antike-youtube.user.js
+)
+list(TRANSFORM USER_SCRIPT_RESOURCES PREPEND "${LADYBIRD_SOURCE_DIR}/Base/res/ladybird/user-scripts/")
+
 set(THEMES
     Default.ini
     Dark.ini
@@ -178,6 +186,10 @@ function(copy_resources_to_build base_directory bundle_target)
         DESTINATION ${base_directory} TARGET ${bundle_target}
     )
 
+    copy_resource_set(ladybird/user-scripts RESOURCES ${USER_SCRIPT_RESOURCES}
+        DESTINATION ${base_directory} TARGET ${bundle_target}
+    )
+
     if (PDFJS_BUILD_FILES)
         copy_resource_set(ladybird/pdfjs/build RESOURCES ${PDFJS_BUILD_FILES}
             DESTINATION ${base_directory} TARGET ${bundle_target}
@@ -213,6 +225,7 @@ function(install_ladybird_resources destination component)
     install(FILES ${ABOUT_PAGES} DESTINATION "${destination}/ladybird/about-pages" COMPONENT ${component})
     install(FILES ${ABOUT_SETTINGS_RESOURCES} DESTINATION "${destination}/ladybird/about-pages/settings" COMPONENT ${component})
     install(FILES ${WEB_TEMPLATES} DESTINATION "${destination}/ladybird/templates" COMPONENT ${component})
+    install(FILES ${USER_SCRIPT_RESOURCES} DESTINATION "${destination}/ladybird/user-scripts" COMPONENT ${component})
     if (PDFJS_BUILD_FILES)
         install(FILES ${PDFJS_BUILD_FILES} DESTINATION "${destination}/ladybird/pdfjs/build" COMPONENT ${component})
         install(FILES ${PDFJS_WEB_BASE_FILES} ${PDFJS_VIEWER_HTML} DESTINATION "${destination}/ladybird/pdfjs/web" COMPONENT ${component})
