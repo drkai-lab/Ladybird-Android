@@ -164,7 +164,7 @@ jobs:
           # Keep the linked executables: they are the first-light
           # candidates for running on a device/emulator.
           mkdir -p probe-logs/bin
-          cp Build/android-probe/bin/WebContent Build/android-probe/bin/ladybird-net Build/android-probe/bin/ladybird-image probe-logs/bin/ 2>/dev/null || true
+          cp Build/android-probe/bin/ladybird-render Build/android-probe/bin/ladybird-net Build/android-probe/bin/ladybird-image probe-logs/bin/ 2>/dev/null || true
           ls -la probe-logs/ probe-logs/buildtrees/ || true
 
       - name: Upload probe logs
