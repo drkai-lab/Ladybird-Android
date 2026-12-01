@@ -113,7 +113,7 @@ jobs:
           # cross-compile configuration. Cap lints for the probe
           # build instead of patching upstream Rust sources.
           export RUSTFLAGS="--cap-lints=allow"
-          for target in AK LibCore LibUnicode LibCrypto LibGfx LibWeb LibWebView webcontentservice requestserverservice imagedecoderservice; do
+          for target in AK LibCore LibUnicode LibCrypto LibGfx LibWeb LibWebView webcontentservice requestserverservice imagedecoderservice WebContent RequestServer ImageDecoder; do
             cmake --build Build/android-probe --target "$target" -j"$(nproc)" \
               > "probe-logs/build-$(echo "$target" | tr 'A-Z' 'a-z').log" 2>&1
             echo "$target exit: $?" | tee -a probe-logs/result.txt
