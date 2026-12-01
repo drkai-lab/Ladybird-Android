@@ -7,10 +7,13 @@ re-packaging of an existing target.
 
 ## What builds today
 
-A debug APK of the Android **shell**: a native Kotlin activity that will
-host the engine, plus build plumbing (Gradle, CI) and an opt-in JNI stub.
-The browser engine (LibWeb / LibJS) is **not** linked yet, and the shell
-says so on screen. There is intentionally no WebView fallback.
+A debug APK with a working browser UI (address bar, back / forward /
+reload, progress bar). Browsing runs on **GeckoView** (Mozilla Gecko)
+as the interim engine until LibWeb is ported — see
+[Documentation/AndroidPort.md](../../Documentation/AndroidPort.md).
+The Android system WebView is intentionally not used. Antike (YouTube
+ad fast-forward) is built in as a WebExtension and active on YouTube
+pages.
 
 ## Build
 

@@ -1,15 +1,14 @@
 // JNI bridge stub between the Android UI (Kotlin) and the Ladybird engine.
 //
-// For now the only entry point reports that the engine is not available.
-// Real entry points (create/destroy a WebView-equivalent, load a URL,
-// forward input, receive painted frames on an ANativeWindow) will be added
-// here once LibWeb can be cross-compiled for Android; the design notes are
-// in Documentation/AndroidPort.md.
+// Browsing today runs on GeckoView (see MainActivity.kt); this stub is the
+// future home of the LibWeb bridge. It intentionally exports no engine
+// entry points yet — the symbol below only anchors the library so the
+// opt-in native build (-Pladybird.native=true) has something to link.
 
 #include <jni.h>
 
-extern "C" JNIEXPORT jboolean JNICALL
-Java_org_ladybird_android_LadybirdEngine_nativeIsEngineAvailable(JNIEnv*, jobject)
+extern "C" JNIEXPORT jint JNICALL
+Java_org_ladybird_android_MainActivity_nativeLibWebBridgeVersion(JNIEnv*, jobject)
 {
-    return JNI_FALSE;
+    return 0;
 }

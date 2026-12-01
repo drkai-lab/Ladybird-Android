@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // GeckoView (interim browsing engine, see Documentation/AndroidPort.md)
+        maven { url = uri("https://maven.mozilla.org/maven2") }
     }
 }
 rootProject.name = "LadybirdAndroid"

@@ -11,12 +11,19 @@ android {
         applicationId = "org.ladybird.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2-shell"
+        versionCode = 4
+        versionName = "0.2.0-browsing"
 
-        // The Ladybird engine (LibWeb/LibJS) is not linked yet.
-        // See Documentation/AndroidPort.md for the port status.
+        // Interim browsing engine: GeckoView (Mozilla Gecko). The Ladybird
+        // engine (LibWeb/LibJS) is not linked yet; see
+        // Documentation/AndroidPort.md for the port status and why GeckoView
+        // is used in the meantime.
         buildConfigField("boolean", "ENGINE_LINKED", "false")
+
+        // Ship only the ABIs we test: arm64 phones and the x86_64 emulator.
+        ndk {
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     // Fixed debug keystore committed at UI/Android/debug.keystore.
@@ -80,4 +87,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("org.mozilla.geckoview:geckoview:161.0.20261118180411")
 }

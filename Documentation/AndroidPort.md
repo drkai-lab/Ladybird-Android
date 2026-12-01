@@ -8,12 +8,31 @@ Qt-for-Android instructions no longer exist in this repository.
 
 ## What exists in this fork
 
-- `UI/Android/` — a Gradle/Kotlin Android app (the shell), a JNI bridge
-  stub (`app/src/main/cpp/`), and this document.
-- `.github/workflows/android.yml` — builds the shell's debug APK in CI.
+- `UI/Android/` — a Gradle/Kotlin Android app with a working browser UI
+  (address bar, back/forward/reload, progress), a JNI bridge stub
+  (`app/src/main/cpp/`), and this document.
+- `.github/workflows/android.yml` — builds the debug APK in CI.
 
-The shell does not render web pages yet and does not use Android WebView;
-Ladybird's point is its own engine (LibWeb/LibJS).
+## Interim engine: GeckoView (since v0.2.0)
+
+The shell browses the web today using **GeckoView** (Mozilla's Gecko
+engine as an embeddable library). This is an interim measure, chosen
+because:
+
+- LibWeb cannot be cross-compiled for Android yet (see blockers below);
+  "no browsing at all" was the alternative.
+- Gecko is a real, independent browser engine — unlike the Android
+  system WebView (Chromium), which this project deliberately does not use.
+
+When the LibWeb port reaches the point where it can render a page on
+Android, GeckoView is swapped out behind the same UI. The UI, the
+Antike extension and the test setup do not depend on Gecko internals
+beyond the GeckoView session API.
+
+Antike (YouTube ad fast-forward, ported from the Antike extension by
+AppWizz Kai) is active in this build as a built-in WebExtension under
+`UI/Android/app/src/main/assets/extensions/antike/`, installed into the
+Gecko runtime at startup.
 
 ## What blocks the engine on Android
 
