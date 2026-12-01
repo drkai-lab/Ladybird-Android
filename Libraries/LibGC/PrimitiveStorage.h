@@ -31,7 +31,13 @@ public:
         Yes,
     };
 
+#ifdef AK_OS_ANDROID
+    // Android's 39-bit user address space (512 GiB total, e.g. Pixel 10a) cannot hold the
+    // desktop-sized 4 TiB cage; 256 GiB plus the 32 GiB guard fits with room to spare.
+    static constexpr size_t default_cage_size = 256ull * GiB;
+#else
     static constexpr size_t default_cage_size = 4ull * TiB;
+#endif
     static_assert(is_power_of_two(default_cage_size));
     static constexpr size_t cage_offset_mask = default_cage_size - 1;
     // NB: JIT code accesses typed array elements at a masked offset plus a
