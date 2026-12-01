@@ -45,7 +45,13 @@ jobs:
           # ships clang 20. AK also requires Android API >= 30
           # (AK/Platform.h), so the triplet targets API 35.
           SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" > /dev/null
+          # 'yes |' under pipefail dies with SIGPIPE once sdkmanager
+          # stops reading; relax pipefail for this line only.
+          set +o pipefail
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" > sdkmanager.log 2>&1
+          set -o pipefail
+          tail -2 sdkmanager.log
+          test -d "$SDK/ndk/29.0.14206865"
           echo "ANDROID_NDK_HOME=$SDK/ndk/29.0.14206865" >> "$GITHUB_ENV"
           "$SDK/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -1
 
