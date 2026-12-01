@@ -132,12 +132,18 @@ endif()
 
 if (ENABLE_GUI_TARGETS)
     add_subdirectory(Services)
-    add_subdirectory(UI)
+    # Android port: the desktop Qt UI does not apply; the Android UI is
+    # the Kotlin app under UI/Android. The Skia confinement check also
+    # names desktop process targets (ladybird, WebDriver) that an
+    # Android build does not produce.
+    if (NOT ANDROID)
+        add_subdirectory(UI)
 
-    include(check_skia_confinement)
-    set(processes_without_skia ${ladybird_helper_processes} ladybird WebDriver)
-    list(REMOVE_ITEM processes_without_skia Compositor)
-    ladybird_check_skia_confinement(${processes_without_skia})
+        include(check_skia_confinement)
+        set(processes_without_skia ${ladybird_helper_processes} ladybird WebDriver)
+        list(REMOVE_ITEM processes_without_skia Compositor)
+        ladybird_check_skia_confinement(${processes_without_skia})
+    endif()
 endif()
 
 include(packaging)
