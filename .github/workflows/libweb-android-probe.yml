@@ -92,6 +92,13 @@ jobs:
           cmake --version >> probe-logs/env.txt 2>&1
           ninja --version >> probe-logs/env.txt 2>&1
 
+          # rust_crate.cmake defaults RUST_TARGET_TRIPLE to the host
+          # triple; the probe passes aarch64-linux-android, so the
+          # pinned toolchain needs that target installed. Without it
+          # the Rust objects come out x86_64 and only fail when an
+          # executable links (probe 15).
+          rustup target add aarch64-linux-android
+
           # Real port path: vcpkg (pinned baseline) builds the dependencies
           # for arm64-android; the NDK toolchain is chainloaded.
           cmake -S . -B Build/android-probe -G Ninja \
@@ -101,6 +108,7 @@ jobs:
             -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-35 \
+            -DRUST_TARGET_TRIPLE=aarch64-linux-android \
             -DCMAKE_BUILD_TYPE=Release \
             -DENABLE_GUI_TARGETS=ON \
             > probe-logs/configure.log 2>&1
@@ -113,6 +121,7 @@ jobs:
           # cross-compile configuration. Cap lints for the probe
           # build instead of patching upstream Rust sources.
           export RUSTFLAGS="--cap-lints=allow"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
           for target in AK LibCore LibUnicode LibCrypto LibGfx LibWeb LibWebView webcontentservice requestserverservice imagedecoderservice WebContent RequestServer ImageDecoder; do
             cmake --build Build/android-probe --target "$target" -j"$(nproc)" \
               > "probe-logs/build-$(echo "$target" | tr 'A-Z' 'a-z').log" 2>&1
