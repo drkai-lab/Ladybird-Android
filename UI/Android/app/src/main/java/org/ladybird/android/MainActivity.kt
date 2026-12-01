@@ -2,6 +2,8 @@ package org.ladybird.android
 
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.ladybird.android.databinding.ActivityMainBinding
 
 /**
@@ -18,6 +20,19 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        // targetSdk 35 enforces edge-to-edge: keep the content below the
+        // status bar and above the navigation bar.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                view.paddingLeft + bars.left,
+                bars.top,
+                view.paddingRight + bars.right,
+                bars.bottom
+            )
+            insets
+        }
 
         binding.statusText.text = if (LadybirdEngine.isAvailable()) {
             "Engine: linked"

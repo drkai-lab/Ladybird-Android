@@ -11,8 +11,8 @@ android {
         applicationId = "org.ladybird.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-shell"
+        versionCode = 2
+        versionName = "0.1.1-shell"
 
         // The Ladybird engine (LibWeb/LibJS) is not linked yet.
         // See Documentation/AndroidPort.md for the port status.
