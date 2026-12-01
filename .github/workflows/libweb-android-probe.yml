@@ -92,8 +92,12 @@ jobs:
         run: |
           cp Build/android-probe/vcpkg-manifest-install.log probe-logs/ 2>/dev/null || true
           mkdir -p probe-logs/buildtrees
-          for port in libidn2; do
-            cp "$VCPKG_ROOT/buildtrees/$port"/*.log probe-logs/buildtrees/ 2>/dev/null || true
+          # Copy the logs of whichever port failed this run.
+          FAILED=$(grep -o "error: building [a-z0-9.-]*" Build/android-probe/vcpkg-manifest-install.log 2>/dev/null | head -1 | awk '{print $3}')
+          echo "failed port: $FAILED"
+          for port in libidn2 libpsl $FAILED; do
+            mkdir -p "probe-logs/buildtrees/$port"
+            cp "$VCPKG_ROOT/buildtrees/$port"/*.log "probe-logs/buildtrees/$port/" 2>/dev/null || true
           done
           ls -la probe-logs/ probe-logs/buildtrees/ || true
 
