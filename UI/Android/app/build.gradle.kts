@@ -87,5 +87,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("org.mozilla.geckoview:geckoview:161.0.20261118180411")
+    implementation("org.mozilla.geckoview:geckoview:138.0.20250517143237")
 }
