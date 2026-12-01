@@ -72,7 +72,15 @@ jobs:
         run: |
           BASELINE=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
           echo "vcpkg baseline: $BASELINE"
-          git clone https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          # The downloads cache restores into $RUNNER_TEMP/vcpkg/downloads
+          # before this step runs, so the directory may already exist and
+          # git clone would refuse it. Clone to a sibling and merge.
+          if [ ! -d "$RUNNER_TEMP/vcpkg/.git" ]; then
+            git clone https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg-clone"
+            mkdir -p "$RUNNER_TEMP/vcpkg"
+            cp -a "$RUNNER_TEMP/vcpkg-clone/." "$RUNNER_TEMP/vcpkg/"
+            rm -rf "$RUNNER_TEMP/vcpkg-clone"
+          fi
           git -C "$RUNNER_TEMP/vcpkg" checkout "$BASELINE"
           "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
