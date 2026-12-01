@@ -29,6 +29,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y autoconf-archive libtool libltdl-dev gettext
 
+      - name: Cache vcpkg downloads
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg/downloads
+          # Distfiles (source archives) are not part of the binary
+          # cache; without this, every run re-downloads them and a
+          # single flaky download (pdfjs, probe 11: curl 618 from
+          # GitHub releases) fails the whole install.
+          key: vcpkg-downloads-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-downloads-
+
       - name: Cache vcpkg binary cache
         uses: actions/cache@v4
         with:
