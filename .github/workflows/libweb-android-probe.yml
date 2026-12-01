@@ -19,6 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install host build tools for autotools-based ports
+        shell: bash
+        run: |
+          # libidn2 (a curl dependency) re-runs autoreconf on the host
+          # during its vcpkg build and failed in probe 3 with:
+          #   "System package autoconf-archive is missing.
+          #    System package libltdl-dev is missing."
+          sudo apt-get update
+          sudo apt-get install -y autoconf-archive libtool libltdl-dev gettext
+
       - name: Cache vcpkg binary cache
         uses: actions/cache@v4
         with:
