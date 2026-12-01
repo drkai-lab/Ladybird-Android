@@ -77,6 +77,22 @@ API 35, vcpkg at the pinned baseline):
    painted frames. First light: render one page offscreen in the
    app process and show the bitmap, before wiring live surfaces.
 
+## Port log (continued)
+
+- Probe 15–17: the service executables exposed that the Rust
+  crates were built for the host triple (static archives hide the
+  mismatch; executable links do not). Fixed by passing
+  RUST_TARGET_TRIPLE=aarch64-linux-android. The Rust cross-build
+  then surfaced two genuine Android gaps, both fixed in-tree:
+  LibIPC's shared-memory code took the shm_open fallback on
+  Android (Bionic has none) instead of the memfd path, and the
+  LibWasm interpreter's fault handler had no instruction_pointer
+  for Android aarch64.
+- Probe 19 (rerun): **every target builds and links** — all
+  libraries, all service libraries, and the WebContent,
+  RequestServer and ImageDecoder executables. The probe now also
+  uploads the executables for device testing.
+
 ## Interim engine: GeckoView (since v0.2.0)
 
 The shell browses the web today using **GeckoView** (Mozilla's Gecko
