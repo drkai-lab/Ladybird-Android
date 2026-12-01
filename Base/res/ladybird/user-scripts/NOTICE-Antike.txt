@@ -1,0 +1,10 @@
+Antike
+Copyright 2026 AppWizz Kai
+Original author of Antike: AppWizz Kai.
+This product includes software developed by AppWizz Kai.
+
+The file antike-youtube.user.js in this directory is derived from Antike
+(Anti-Kenmou) by AppWizz Kai and is distributed under the Apache License 2.0
+(see LICENSE-Apache-2.0.txt in this directory). Ladybird itself is distributed
+under the BSD 2-Clause License; the Apache-2.0 terms apply to the Antike-derived
+user script only.
