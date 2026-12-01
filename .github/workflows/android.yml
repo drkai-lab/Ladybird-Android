@@ -31,11 +31,15 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The ubuntu-24.04 runner image already ships the Android SDK
+      # (ANDROID_HOME=/usr/local/lib/android/sdk). android-actions/setup-android
+      # is not used: its default install of the legacy "tools" package fails
+      # with current cmdline-tools ("Failed to find package 'tools'").
       - name: Accept licenses and install platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build debug APK (shell)
         run: gradle :app:assembleDebug --stacktrace
