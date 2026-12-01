@@ -36,6 +36,19 @@ jobs:
           key: vcpkg-android-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
           restore-keys: vcpkg-android-
 
+      - name: Install NDK 29 (clang 20)
+        shell: bash
+        run: |
+          # The runner's preinstalled NDK 27 ships clang 18, below
+          # Ladybird's minimum (clang 19, Meta/Utils/find_compiler.py);
+          # AK fails with -Winvalid-constexpr errors under it. NDK 29
+          # ships clang 20. AK also requires Android API >= 30
+          # (AK/Platform.h), so the triplet targets API 35.
+          SDK="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865" > /dev/null
+          echo "ANDROID_NDK_HOME=$SDK/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          "$SDK/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -1
+
       - name: Set up vcpkg at the pinned baseline
         shell: bash
         run: |
@@ -69,7 +82,7 @@ jobs:
             -DVCPKG_OVERLAY_TRIPLETS="$PWD/Meta/CMake/vcpkg/android-triplets" \
             -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_PLATFORM=android-35 \
             -DCMAKE_BUILD_TYPE=Release \
             -DENABLE_GUI_TARGETS=OFF \
             > probe-logs/configure.log 2>&1
