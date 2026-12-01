@@ -76,6 +76,17 @@ jobs:
           # The probe "passes" if configure succeeded; library results are data.
           grep -q "configure exit: 0" probe-logs/result.txt
 
+      - name: Collect vcpkg logs
+        if: always()
+        shell: bash
+        run: |
+          cp Build/android-probe/vcpkg-manifest-install.log probe-logs/ 2>/dev/null || true
+          mkdir -p probe-logs/buildtrees
+          for port in libidn2; do
+            cp "$VCPKG_ROOT/buildtrees/$port"/*.log probe-logs/buildtrees/ 2>/dev/null || true
+          done
+          ls -la probe-logs/ probe-logs/buildtrees/ || true
+
       - name: Upload probe logs
         if: always()
         uses: actions/upload-artifact@v4
