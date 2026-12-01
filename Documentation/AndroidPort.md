@@ -22,6 +22,34 @@ A CI probe (`.github/workflows/libweb-android-probe.yml`) tracks how
 far the library stack (AK, LibCore, ...) cross-compiles with the NDK
 toolchain, so the port's blockers are measured, not guessed.
 
+## LibWeb port log
+
+Measured by the probe workflow (arm64-android, NDK 29 / clang 20,
+API 35, vcpkg at the pinned baseline):
+
+- Probe 1–2: configure blocked on vcpkg-provided dependencies
+  (mimalloc first). Upstream CMake is already Android-aware in places
+  (FFMPEG, Fontconfig skipped for Android; ffmpeg and Skia have
+  Android manifest entries).
+- Probe 3–4: libidn2 failed on missing host packages
+  (autoconf-archive, libltdl-dev) — CI environment gap, fixed by
+  installing them.
+- Probe 5–7: Meson ports needed a build-machine toolchain. vcpkg's
+  none.txt native file forces every build-machine binary to 'false';
+  the overlay triplet in `Meta/CMake/vcpkg/android-triplets/` adds a
+  native file overriding the full set. libpsl and dav1d then build.
+  All 58 dependency packages install.
+- Probe 7–8: `vcpkg.json` had no Android entry for harfbuzz while
+  CMake requires it — added (freetype+icu). Configure then completes.
+- Probe 8–9: AK requires Android API >= 30 (AK/Platform.h) and
+  clang >= 19; NDK 29 + API 35 targets fix both.
+- Probe 9: **AK builds completely for Android** (liblagom-ak.a).
+- Probe 10: **LibCore builds completely** (liblagom-core.a) after a
+  one-character fix to a latent bug in the never-compiled
+  AK_OS_ANDROID branch of EventLoopImplementationUnix.cpp
+  (post_event was passed a reference instead of a pointer).
+- Next rung: LibUnicode, LibCrypto, LibGfx (Skia), LibJS, LibWeb.
+
 ## Interim engine: GeckoView (since v0.2.0)
 
 The shell browses the web today using **GeckoView** (Mozilla's Gecko

@@ -94,13 +94,13 @@ jobs:
             > probe-logs/configure.log 2>&1
           echo "configure exit: $?" | tee probe-logs/result.txt
 
-          cmake --build Build/android-probe --target AK -j"$(nproc)" \
-            > probe-logs/build-ak.log 2>&1
-          echo "AK exit: $?" | tee -a probe-logs/result.txt
-
-          cmake --build Build/android-probe --target LibCore -j"$(nproc)" \
-            > probe-logs/build-libcore.log 2>&1
-          echo "LibCore exit: $?" | tee -a probe-logs/result.txt
+          # Library ladder, in dependency order. AK and LibCore are
+          # green since probe 10; the rest are the port frontier.
+          for target in AK LibCore LibUnicode LibCrypto LibGfx LibJS LibWeb; do
+            cmake --build Build/android-probe --target "$target" -j"$(nproc)" \
+              > "probe-logs/build-$(echo "$target" | tr 'A-Z' 'a-z').log" 2>&1
+            echo "$target exit: $?" | tee -a probe-logs/result.txt
+          done
 
           cat probe-logs/result.txt
           # The probe "passes" if configure succeeded; library results are data.
