@@ -82,7 +82,14 @@ jobs:
             rm -rf "$RUNNER_TEMP/vcpkg-clone"
           fi
           git -C "$RUNNER_TEMP/vcpkg" checkout "$BASELINE"
-          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          # The bootstrap downloads the vcpkg tool from GitHub
+          # releases; that fetch intermittently returns curl 618
+          # from the runner egress (probes 19 and 20 died there).
+          for attempt in 1 2 3; do
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics && break
+            echo "bootstrap attempt $attempt failed; retrying"
+            sleep 20
+          done
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
 
       - name: Probe cross-compile (AK, then LibCore)
