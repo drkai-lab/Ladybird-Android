@@ -127,6 +127,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e
           cp Build/android-probe/vcpkg-manifest-install.log probe-logs/ 2>/dev/null || true
           mkdir -p probe-logs/buildtrees
           # Copy the logs of whichever port failed this run.

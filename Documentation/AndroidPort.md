@@ -56,9 +56,26 @@ API 35, vcpkg at the pinned baseline):
   Qt UI and its Skia confinement check on Android. LibJS has no
   standalone target in this configuration — it is folded into
   LibWeb, Rust parts included.
-- Next rung: the service libraries LibWeb runs through
-  (WebContent, RequestServer, ImageDecoder) and LibWebView, then a
-  host process and the JNI bridge to the Kotlin UI.
+- Probe 14: **the whole stack builds** — LibWebView and the
+  WebContent, RequestServer and ImageDecoder service libraries all
+  exit 0. Cross-compilation of the engine is done; what remains is
+  runtime integration, not compilation.
+
+## Runtime integration (next phase)
+
+1. Host: run the WebContent service code inside Android app
+   processes (the service libraries are static libraries with a
+   main-shaped entry; the desktop executables are thin wrappers).
+   Ladybird's headless platform layer is the closest model for the
+   LibWebView platform interface.
+2. IPC: LibIPC runs over Unix sockets; Android allows them inside
+   an app's own processes (separate `android:process` services).
+3. Pixels: present Skia output on an Android Surface
+   (ANativeWindow); LibGfx built with Vulkan enabled.
+4. Bridge: JNI from the Kotlin UI (replacing the stub in
+   UI/Android/app/src/main/cpp/) — load URL, forward input, receive
+   painted frames. First light: render one page offscreen in the
+   app process and show the bitmap, before wiring live surfaces.
 
 ## Interim engine: GeckoView (since v0.2.0)
 
