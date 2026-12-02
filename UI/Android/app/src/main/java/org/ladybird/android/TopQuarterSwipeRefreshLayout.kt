@@ -16,10 +16,21 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
  * top quarter of the view. A pull beginning lower on the screen is
  * an ordinary scroll and must never refresh the page.
  *
- * A gesture that moves horizontally first is never intercepted:
- * on a tall phone the YouTube seek bar sits right around the
- * quarter line, and stealing a horizontal drag there made the
- * bar impossible to scrub.
+ * Two gesture shapes must never be stolen, because on a tall
+ * phone the YouTube seek bar sits right around the quarter line:
+ *
+ * - A gesture that moves horizontally first (seek scrubbing,
+ *   carousels, edge swipes): hands off for the whole gesture.
+ * - A tap, even one with a few dp of downward finger drift.
+ *   SwipeRefreshLayout's own touch slop is small enough that a
+ *   slightly drifting tap on the seek bar got intercepted
+ *   mid-gesture — the page saw the press (the bar lit up) but the
+ *   release was cancelled, so the seek never happened. Events are
+ *   therefore only handed to SwipeRefreshLayout once the gesture
+ *   is unmistakably a downward pull: more than 24dp down and
+ *   clearly vertical-dominant. Its DOWN bookkeeping still runs
+ *   from the real start of the gesture, so when a genuine pull
+ *   does engage, the spinner geometry is unchanged.
  */
 class TopQuarterSwipeRefreshLayout @JvmOverloads constructor(
     context: Context,
@@ -27,31 +38,46 @@ class TopQuarterSwipeRefreshLayout @JvmOverloads constructor(
 ) : SwipeRefreshLayout(context, attrs) {
 
     private var pullAllowed = false
+    private var pullEngaged = false
     private var downX = 0f
     private var downY = 0f
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        val density = resources.displayMetrics.density
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
                 pullAllowed = event.y <= height / 4f
-                if (!pullAllowed) return false
+                pullEngaged = false
+                // Always let SwipeRefreshLayout record the gesture
+                // start; it never intercepts on DOWN itself.
+                super.onInterceptTouchEvent(event)
+                return false
             }
             MotionEvent.ACTION_MOVE -> {
-                if (pullAllowed) {
-                    val dx = kotlin.math.abs(event.x - downX)
-                    val dy = kotlin.math.abs(event.y - downY)
-                    if (dx > dy && dx > 8 * resources.displayMetrics.density) {
-                        // Horizontal-first gesture (seek bar, carousel,
-                        // edge swipe): hands off for the whole gesture.
-                        pullAllowed = false
-                        return false
-                    }
+                if (!pullAllowed) return false
+                if (pullEngaged) return super.onInterceptTouchEvent(event)
+                val dx = kotlin.math.abs(event.x - downX)
+                val dy = event.y - downY
+                if (dx > kotlin.math.abs(dy) && dx > 8 * density) {
+                    // Horizontal-first gesture: hands off entirely.
+                    pullAllowed = false
+                    return false
                 }
+                if (dy > 24 * density && dy > 1.5f * dx) {
+                    // Unmistakably a downward pull: hand the gesture
+                    // over to SwipeRefreshLayout from here on.
+                    pullEngaged = true
+                    return super.onInterceptTouchEvent(event)
+                }
+                // Still ambiguous (tap, small scroll, drift): the
+                // page keeps the gesture for now.
+                return false
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 pullAllowed = false
+                pullEngaged = false
             }
         }
         if (!pullAllowed) return false
