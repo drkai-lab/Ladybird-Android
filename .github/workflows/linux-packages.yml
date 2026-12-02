@@ -107,19 +107,25 @@ jobs:
           echo "$(dirname "${python_bin}")" >> "$GITHUB_PATH"
           echo "pythonLocation=$(dirname "${python_bin}")" >> "$GITHUB_ENV"
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      # The caches use restore steps here and explicit save steps
+      # further down (with if: !cancelled()), because actions/cache's
+      # post-job save did not run for this workflow's failed jobs —
+      # every run was paying the full vcpkg dependency build again.
+      # Relative paths resolve against the workspace inside the
+      # container (see the note in the version step).
+      - name: Restore ccache
+        id: ccache-restore
+        uses: actions/cache/restore@v4
         with:
-          # Relative paths resolve against the workspace inside the
-          # container (see the note in the version step).
           path: .ccache
           key: ccache-linux-x86_64-clang-Release-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             ccache-linux-x86_64-clang-Release-
             ccache-linux-x86_64-clang-
 
-      - name: Cache vcpkg binary cache
-        uses: actions/cache@v4
+      - name: Restore vcpkg binary cache
+        id: vcpkg-restore
+        uses: actions/cache/restore@v4
         with:
           # Meta/CMake/environment.cmake points VCPKG_BINARY_SOURCES
           # at Build/caches/vcpkg-binary-cache.
@@ -127,8 +133,9 @@ jobs:
           key: vcpkg-linux-x86_64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
           restore-keys: vcpkg-linux-x86_64-
 
-      - name: Cache vcpkg downloads
-        uses: actions/cache@v4
+      - name: Restore vcpkg downloads
+        id: vcpkg-downloads-restore
+        uses: actions/cache/restore@v4
         with:
           # Distfiles are not part of the binary cache; without this a
           # single flaky download fails the whole vcpkg install (the
@@ -190,8 +197,29 @@ jobs:
             -DPython3_EXECUTABLE="${{ env.pythonLocation }}/bin/python" \
             "-DLADYBIRD_VERSION=${RELEASE_VERSION}"
 
+      - name: Save vcpkg binary cache
+        if: ${{ !cancelled() && steps.vcpkg-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: Build/caches/vcpkg-binary-cache
+          key: ${{ steps.vcpkg-restore.outputs.cache-primary-key }}
+
+      - name: Save vcpkg downloads
+        if: ${{ !cancelled() && steps.vcpkg-downloads-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: Build/vcpkg-release/downloads
+          key: ${{ steps.vcpkg-downloads-restore.outputs.cache-primary-key }}
+
       - name: Build
         run: cmake --build Build --target ladybird WebDriver
+
+      - name: Save ccache
+        if: ${{ !cancelled() && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
 
       - name: Package (.deb and Arch)
         env:
