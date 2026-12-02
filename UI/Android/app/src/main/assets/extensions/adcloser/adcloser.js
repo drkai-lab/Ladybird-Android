@@ -1,0 +1,119 @@
+/*
+ * Copyright (c) 2026 AppWizz Kai
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+// Ladybird Ad Closer: many ads are not blocked outright but show a
+// manual close (x) or skip button drawn in JS/HTML. This content
+// script clicks those buttons automatically.
+//
+// Safety rules (a wrong click is worse than a missed ad):
+// - YouTube is excluded entirely (Antike owns it, including its
+//   per-channel support mode).
+// - Known-selector matches are clicked directly; text-based matches
+//   additionally require an ad-looking ancestor, must be small, must
+//   be visible, and each element is clicked at most once.
+(function () {
+  "use strict";
+
+  var KNOWN_SELECTORS = [
+    // Google IMA SDK (video ads in many players)
+    ".videoAdUiSkipButton",
+    ".videoAdUiCloseButton",
+    // Common ad close/skip controls
+    "[aria-label='Close ad']",
+    "[aria-label='Close Ad']",
+    "[aria-label='広告を閉じる']",
+    "[aria-label='Skip Ad']",
+    "[aria-label='広告をスキップ']",
+    ".ad-close-btn",
+    ".ad-close-button",
+    ".ads-close-button",
+    ".close-ad-btn",
+    ".ad-skip-button",
+    ".skip-ad-button"
+  ];
+
+  var CLOSE_TEXTS = ["×", "✕", "✖", "閉じる", "広告を閉じる", "Close", "Close ad", "CLOSE"];
+  var SKIP_TEXTS = ["スキップ", "広告をスキップ", "Skip", "Skip Ad", "Skip ad", "SKIP AD"];
+  var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|sponsor|banner|promo|advert/i;
+
+  var clicked = new WeakSet();
+
+  function isVisible(el) {
+    if (!el.getClientRects || el.getClientRects().length === 0) return false;
+    var style = window.getComputedStyle(el);
+    return style.display !== "none" && style.visibility !== "hidden";
+  }
+
+  function hasAdContext(el) {
+    var node = el;
+    for (var depth = 0; depth < 6 && node; depth++) {
+      var marker = ((node.id || "") + " " + (node.className && node.className.baseVal !== undefined ? node.className.baseVal : node.className || "")).toString();
+      if (AD_CONTEXT.test(marker)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  function tryClick(el, maxWidth, maxHeight) {
+    if (!el || clicked.has(el) || !isVisible(el)) return false;
+    var rect = el.getBoundingClientRect();
+    if (rect.width === 0 || rect.width > maxWidth || rect.height > maxHeight) return false;
+    clicked.add(el);
+    try {
+      el.click();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function scan() {
+    try {
+      var i, nodes;
+      // Tier 1: known selectors.
+      for (i = 0; i < KNOWN_SELECTORS.length; i++) {
+        nodes = document.querySelectorAll(KNOWN_SELECTORS[i]);
+        for (var j = 0; j < nodes.length; j++) {
+          tryClick(nodes[j], 320, 120);
+        }
+      }
+      // Tier 2: text-labelled controls inside an ad-looking container.
+      nodes = document.querySelectorAll("button, a, [role='button'], input[type='button']");
+      for (i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (clicked.has(el)) continue;
+        var label = (el.getAttribute("aria-label") || el.title || el.textContent || "").trim();
+        if (!label || label.length > 20) continue;
+        var isClose = CLOSE_TEXTS.indexOf(label) !== -1;
+        var isSkip = !isClose && SKIP_TEXTS.indexOf(label) !== -1;
+        if (!isClose && !isSkip) continue;
+        if (!hasAdContext(el)) continue;
+        tryClick(el, isSkip ? 320 : 140, isSkip ? 100 : 140);
+      }
+    } catch (e) {
+      // A hostile page must never break the scanner loop.
+    }
+  }
+
+  var scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    window.setTimeout(function () {
+      scheduled = false;
+      scan();
+    }, 400);
+  }
+
+  new MutationObserver(schedule).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["style", "class"]
+  });
+  window.setInterval(scan, 2000);
+  scan();
+})();

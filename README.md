@@ -1,3 +1,41 @@
+# Ladybird-Android (fork by AppWizz Kai)
+
+This repository is **AppWizz Kai's fork** of Ladybird: an Android version
+of the Ladybird browser. Upstream Ladybird has no Android app; everything
+below is unique to this fork. The fork's own files are © 2026 AppWizz Kai
+under the BSD 2-Clause license (see the file headers); upstream files keep
+their original notices.
+
+## このフォークだけの特徴 (features unique to this fork)
+
+- **Androidアプリ** — GeckoView を暫定エンジンとする実働ブラウザ
+  (上流の LibWeb 自体の Android 移植も並行して進行中: 全ライブラリと
+  サービスのコンパイルが完了し、実機での実行時統合を進めている)
+- **uBlock Origin を標準搭載** — 公式署名済み版をデフォルトで有効化。
+  地域別リストの自動選択により日本の広告リストにも対処
+- **Antike を標準搭載** — YouTube 広告をミュート+16倍速+スキップする
+  自作 OSS 拡張 (チャンネル単位の支援モード付き)
+- **広告の「閉じる」「スキップ」を自動クリック** — JS/HTML で出る手動式の
+  広告閉じるボタンやスキップボタンを検出して自動で押す内蔵拡張
+- **ID/パスワード保存** — GeckoView 公式 Autocomplete API を使用し、
+  パスワードは Android Keystore の鍵で暗号化して保存 (保存確認と
+  自動入力つき)
+- **バックグラウンド再生** — MediaSession API + フォアグラウンド
+  サービスで、アプリが裏に回っても YouTube 等の再生が続く
+- **下部URLバーUI** — 上部ボタンなし。戻る=左端から右スワイプ、
+  進む=右端から左スワイプ。更新はプル・トゥ・リフレッシュと
+  URL欄エンターのみ (どちらもキャッシュを使わない)
+- **Brave風タブ管理** — タブ数ボタンからグリッド式タブ切替
+- **再生キュー** — 動画をキューの先頭 (次に再生) / 最後尾に追加でき、
+  再生終了で自動的に次へ進む
+- **オフライン音楽** — yt-dlp (youtubedl-android 経由) で音声を保存。
+  yt-dlp 本体はアプリ更新なしに単体で更新可能。プレイリスト
+  マネージャー付きで、オフライン再生もバックグラウンド対応
+
+Downloads: see the [Releases](https://github.com/drkai-lab/Ladybird-Android/releases) page.
+
+---
+
 # Ladybird
 
 [Ladybird](https://ladybird.org) is a truly independent web browser, using a novel engine based on web standards.

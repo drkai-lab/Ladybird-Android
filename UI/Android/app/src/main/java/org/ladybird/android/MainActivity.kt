@@ -131,7 +131,8 @@ class MainActivity : AppCompatActivity() {
                 for ((name, path) in listOf(
                     "Antike" to "resource://android/assets/extensions/antike/",
                     "uBlock Origin" to "resource://android/assets/extensions/ublock/",
-                    "Play Queue" to "resource://android/assets/extensions/playqueue/"
+                    "Play Queue" to "resource://android/assets/extensions/playqueue/",
+                    "Ad Closer" to "resource://android/assets/extensions/adcloser/"
                 )) {
                     created.webExtensionController
                         .installBuiltIn(path)
