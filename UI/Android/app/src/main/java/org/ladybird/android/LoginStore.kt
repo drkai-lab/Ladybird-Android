@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 AppWizz Kai
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
 package org.ladybird.android
 
 import android.content.Context

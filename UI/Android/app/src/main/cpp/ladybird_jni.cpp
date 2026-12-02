@@ -1,3 +1,9 @@
+/*
+ * Copyright (c) 2026 AppWizz Kai
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
 // JNI bridge stub between the Android UI (Kotlin) and the Ladybird engine.
 //
 // Browsing today runs on GeckoView (see MainActivity.kt); this stub is the
