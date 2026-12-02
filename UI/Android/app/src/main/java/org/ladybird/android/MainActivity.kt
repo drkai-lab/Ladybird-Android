@@ -214,11 +214,11 @@ class MainActivity : AppCompatActivity() {
 
             override fun onLocationChange(
                 session: GeckoSession,
-                url: String,
+                url: String?,
                 perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
-                hasUserGesture: Boolean?
+                hasUserGesture: Boolean
             ) {
-                tab.url = url
+                tab.url = url ?: ""
                 if (tab === activeTab) refreshUrlBar()
             }
         }

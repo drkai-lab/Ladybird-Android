@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the icon artwork's black background, so the scaled
+         foreground blends seamlessly under any launcher mask. -->
+    <color name="ic_launcher_background">#000000</color>
+</resources>
