@@ -115,6 +115,43 @@ class MainActivity : AppCompatActivity() {
         const val MENU_DOWNLOADS = 9
         const val MENU_CHECK_UPDATE = 10
         const val MENU_SHARE_MARK = 11
+
+        // --- Extension ports (bookmark/timestamp sharing) ---
+
+        /** Native ports from the Play Queue extension, one per session. */
+        val extensionPorts = mutableMapOf<GeckoSession, WebExtension.Port>()
+
+        /** One-shot callbacks waiting for a playback-position reply. */
+        val pendingTimestamp =
+            mutableMapOf<GeckoSession, (Double, String, String) -> Unit>()
+
+        val mainHandler = Handler(Looper.getMainLooper())
+
+        val shareMessageDelegate = object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                val session = port.sender.session ?: return
+                port.setDelegate(object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                        val json = message as? JSONObject ?: return
+                        if (json.optString("type") != "timestamp") return
+                        val callback = synchronized(pendingTimestamp) {
+                            pendingTimestamp.remove(session)
+                        } ?: return
+                        callback(
+                            json.optDouble("seconds", -1.0),
+                            json.optString("videoId"),
+                            json.optString("title")
+                        )
+                    }
+
+                    override fun onDisconnect(port: WebExtension.Port) {
+                        synchronized(extensionPorts) { extensionPorts.remove(session) }
+                        synchronized(pendingTimestamp) { pendingTimestamp.remove(session) }
+                    }
+                })
+                synchronized(extensionPorts) { extensionPorts[session] = port }
+            }
+        }
         const val GUARD_WINDOW_MS = 3000L
 
         val activeTab: Tab?
@@ -142,42 +179,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-        // --- Extension ports (bookmark/timestamp sharing) ---
-
-        /** Native ports from the Play Queue extension, one per session. */
-        val extensionPorts = mutableMapOf<GeckoSession, WebExtension.Port>()
-
-        /** One-shot callbacks waiting for a playback-position reply. */
-        val pendingTimestamp =
-            mutableMapOf<GeckoSession, (Double, String, String) -> Unit>()
-
-        val mainHandler = Handler(Looper.getMainLooper())
-
-        val shareMessageDelegate = object : WebExtension.MessageDelegate {
-            override fun onConnect(port: WebExtension.Port) {
-                val session = port.sender.session ?: return
-                port.delegate = object : WebExtension.PortDelegate {
-                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                        val json = message as? JSONObject ?: return
-                        if (json.optString("type") != "timestamp") return
-                        val callback = synchronized(pendingTimestamp) {
-                            pendingTimestamp.remove(session)
-                        } ?: return
-                        callback(
-                            json.optDouble("seconds", -1.0),
-                            json.optString("videoId"),
-                            json.optString("title")
-                        )
-                    }
-
-                    override fun onDisconnect(port: WebExtension.Port) {
-                        synchronized(extensionPorts) { extensionPorts.remove(session) }
-                        synchronized(pendingTimestamp) { pendingTimestamp.remove(session) }
-                    }
-                }
-                synchronized(extensionPorts) { extensionPorts[session] = port }
-            }
-        }
 
             if (!extensionsInstallStarted) {
                 extensionsInstallStarted = true
