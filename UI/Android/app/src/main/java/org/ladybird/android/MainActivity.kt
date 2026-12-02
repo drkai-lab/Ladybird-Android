@@ -8,18 +8,23 @@ package org.ladybird.android
 
 import android.app.AlertDialog
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
+import android.widget.GridView
+import android.widget.PopupMenu
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.ladybird.android.databinding.ActivityMainBinding
+import org.ladybird.android.databinding.TabCellBinding
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
@@ -27,6 +32,7 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.MediaSession
 import java.net.URLEncoder
+import kotlin.math.abs
 
 /**
  * Ladybird for Android — browser UI.
@@ -44,15 +50,27 @@ import java.net.URLEncoder
  * GeckoView's MediaSession API plus a mediaPlayback foreground service
  * (see MediaPlaybackService).
  *
+ * Chrome layout: no top buttons. The URL bar sits in a bottom bar next
+ * to a Brave-style tab button (shows the tab count, opens a tab grid)
+ * and a menu button. Back is a swipe from the left screen edge, forward
+ * a swipe from the right edge. The bottom bar rides the IME insets, so
+ * it stays visible above the keyboard.
+ *
  * Test hook: launch with an extra named "url" (or an ACTION_VIEW intent)
  * to open that page instead of the start page, e.g.
  *   adb shell am start -n org.ladybird.android/.MainActivity --es url https://example.org
  */
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var session: GeckoSession
-    private var canGoBack = false
-    private var canGoForward = false
+    private lateinit var binding: ActivityMainBinding
+    private var mediaPlaying = false
+
+    /** One browser tab: a GeckoSession plus the chrome state we show. */
+    class Tab(val session: GeckoSession) {
+        var url: String = ""
+        var title: String = ""
+        var canGoBack: Boolean = false
+    }
 
     companion object {
         private const val TAG = "LadybirdAndroid"
@@ -60,6 +78,16 @@ class MainActivity : AppCompatActivity() {
         private var runtime: GeckoRuntime? = null
         private var extensionsInstallStarted = false
         private var loginStore: LoginStore? = null
+
+        val tabs = mutableListOf<Tab>()
+        var activeTabIndex: Int = -1
+        var ui: MainActivity? = null
+
+        const val MENU_RELOAD = 1
+        const val MENU_NEW_TAB = 2
+
+        val activeTab: Tab?
+            get() = tabs.getOrNull(activeTabIndex)
 
         @Synchronized
         fun runtimeFor(activity: MainActivity): GeckoRuntime {
@@ -101,63 +129,57 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+    // --- Tab / session management ---
 
-        // The media-playback foreground service needs its notification
-        // visible; on API 33+ that is a runtime permission.
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)
-        }
-        val binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
+    private fun createTab(runtime: GeckoRuntime): Tab {
+        val session = GeckoSession()
+        val tab = Tab(session)
 
-        // targetSdk 35 enforces edge-to-edge: keep content clear of the
-        // status and navigation bars.
-        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
-
-        val runtime = runtimeFor(this)
-        session = GeckoSession()
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLoadRequest(
                 session: GeckoSession,
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny>? {
-                if (!binding.urlBar.hasFocus()) {
-                    binding.urlBar.setText(request.uri)
-                }
+                tab.url = request.uri
+                if (tab === activeTab) refreshUrlBar()
                 return null
             }
 
             override fun onCanGoBack(session: GeckoSession, value: Boolean) {
-                canGoBack = value
-                binding.backButton.isEnabled = value
+                tab.canGoBack = value
             }
 
-            override fun onCanGoForward(session: GeckoSession, value: Boolean) {
-                canGoForward = value
-                binding.forwardButton.isEnabled = value
+            override fun onLocationChange(
+                session: GeckoSession,
+                url: String,
+                perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
+                hasUserGesture: Boolean
+            ) {
+                tab.url = url
+                if (tab === activeTab) refreshUrlBar()
             }
         }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
-                binding.progressBar.visibility = View.VISIBLE
-                binding.progressBar.progress = 0
+                tab.url = url
+                if (tab === activeTab) {
+                    binding.progressBar.visibility = View.VISIBLE
+                    binding.progressBar.progress = 0
+                    refreshUrlBar()
+                }
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
-                binding.progressBar.progress = progress
+                if (tab === activeTab) binding.progressBar.progress = progress
             }
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
-                binding.progressBar.visibility = View.GONE
+                if (tab === activeTab) binding.progressBar.visibility = View.GONE
+            }
+        }
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String) {
+                tab.title = title
             }
         }
         // Background playback: GeckoView's MediaSession events drive the
@@ -199,12 +221,13 @@ class MainActivity : AppCompatActivity() {
             ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
                 val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
                 val option = request.options.firstOrNull()
-                if (option == null) {
+                val activity = ui
+                if (option == null || activity == null) {
                     result.complete(request.dismiss())
                     return result
                 }
                 val entry = option.value
-                AlertDialog.Builder(this@MainActivity)
+                AlertDialog.Builder(activity)
                     .setTitle("ログイン情報を保存")
                     .setMessage("${entry.origin}\nユーザー名: ${entry.username}\n\nこのログイン情報を保存しますか？")
                     .setPositiveButton("保存") { _, _ -> result.complete(request.confirm(option)) }
@@ -224,12 +247,13 @@ class MainActivity : AppCompatActivity() {
                     return GeckoResult.fromValue(request.confirm(options[0]))
                 }
                 val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
-                if (options.isEmpty()) {
+                val activity = ui
+                if (options.isEmpty() || activity == null) {
                     result.complete(request.dismiss())
                     return result
                 }
                 val labels = options.map { it.value.username }.toTypedArray()
-                AlertDialog.Builder(this@MainActivity)
+                AlertDialog.Builder(activity)
                     .setTitle("保存済みのログイン情報")
                     .setItems(labels) { _, which -> result.complete(request.confirm(options[which])) }
                     .setNegativeButton("キャンセル") { _, _ -> result.complete(request.dismiss()) }
@@ -238,42 +262,271 @@ class MainActivity : AppCompatActivity() {
                 return result
             }
         }
-        session.open(runtime)
-        binding.geckoView.setSession(session)
 
-        binding.backButton.setOnClickListener { if (canGoBack) session.goBack() }
-        binding.forwardButton.setOnClickListener { if (canGoForward) session.goForward() }
-        binding.reloadButton.setOnClickListener { session.reload() }
-        binding.goButton.setOnClickListener { navigate(binding, binding.urlBar.text.toString()) }
+        session.open(runtime)
+        return tab
+    }
+
+    private fun openNewTab(url: String) {
+        val tab = createTab(runtimeFor(this))
+        tabs.add(tab)
+        activeTabIndex = tabs.lastIndex
+        attachActiveTab()
+        tab.session.loadUri(url)
+    }
+
+    private fun attachActiveTab() {
+        val tab = activeTab ?: return
+        binding.geckoView.setSession(tab.session)
+        refreshChrome()
+    }
+
+    private fun switchToTab(index: Int) {
+        if (index !in tabs.indices) return
+        activeTabIndex = index
+        attachActiveTab()
+    }
+
+    private fun closeTab(index: Int) {
+        if (index !in tabs.indices) return
+        val wasActive = index == activeTabIndex
+        tabs[index].session.close()
+        tabs.removeAt(index)
+        if (tabs.isEmpty()) {
+            activeTabIndex = -1
+            openNewTab(START_URL)
+            return
+        }
+        if (activeTabIndex > index) activeTabIndex--
+        if (wasActive) {
+            activeTabIndex = activeTabIndex.coerceIn(0, tabs.lastIndex)
+            attachActiveTab()
+        } else {
+            refreshChrome()
+        }
+    }
+
+    private fun refreshChrome() {
+        refreshUrlBar()
+        binding.tabsButton.text = tabs.size.toString()
+    }
+
+    private fun refreshUrlBar() {
+        if (!binding.urlBar.hasFocus()) {
+            binding.urlBar.setText(activeTab?.url ?: "")
+        }
+    }
+
+    // --- Tab switcher (Brave-style grid) ---
+
+    private fun showTabSwitcher() {
+        val grid = GridView(this).apply {
+            numColumns = 2
+            setPadding(16, 16, 16, 16)
+            horizontalSpacing = 12
+            verticalSpacing = 12
+        }
+        lateinit var dialog: AlertDialog
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = tabs.size
+            override fun getItem(position: Int) = tabs[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val cellBinding = if (convertView == null) {
+                    TabCellBinding.inflate(layoutInflater, parent, false)
+                } else {
+                    TabCellBinding.bind(convertView)
+                }
+                val tab = tabs[position]
+                val marker = if (position == activeTabIndex) "● " else ""
+                cellBinding.tabTitle.text = marker +
+                    tab.title.ifEmpty { tab.url.ifEmpty { "新しいタブ" } }
+                cellBinding.tabUrl.text = tab.url
+                cellBinding.tabClose.setOnClickListener {
+                    closeTab(position)
+                    notifyDataSetChanged()
+                }
+                return cellBinding.root
+            }
+        }
+        grid.adapter = adapter
+        grid.setOnItemClickListener { _, _, position, _ ->
+            switchToTab(position)
+            dialog.dismiss()
+        }
+        dialog = AlertDialog.Builder(this)
+            .setTitle("タブ (${tabs.size})")
+            .setView(grid)
+            .setPositiveButton("＋ 新しいタブ") { _, _ -> openNewTab(START_URL) }
+            .setNegativeButton("閉じる", null)
+            .create()
+        dialog.show()
+    }
+
+    // --- Activity ---
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // The media-playback foreground service needs its notification
+        // visible; on API 33+ that is a runtime permission.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        ui = this
+
+        // targetSdk 35 enforces edge-to-edge: keep content clear of the
+        // status and navigation bars. The bottom padding also follows
+        // the IME, so the bottom URL bar stays visible above the
+        // keyboard while typing.
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(
+                bars.left, bars.top, bars.right,
+                maxOf(bars.bottom, ime.bottom)
+            )
+            insets
+        }
+
+        val runtime = runtimeFor(this)
+        if (tabs.isEmpty()) {
+            val startUrl = intent?.getStringExtra("url")
+                ?: intent?.dataString
+                ?: START_URL
+            val tab = createTab(runtime)
+            tabs.add(tab)
+            activeTabIndex = 0
+            attachActiveTab()
+            tab.session.loadUri(startUrl)
+        } else {
+            attachActiveTab()
+        }
+
+        binding.tabsButton.setOnClickListener { showTabSwitcher() }
+        binding.menuButton.setOnClickListener { view -> showMenu(view) }
         binding.urlBar.setOnEditorActionListener { _, actionId, event ->
             val isGo = actionId == EditorInfo.IME_ACTION_GO ||
                 (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
             if (isGo) {
-                navigate(binding, binding.urlBar.text.toString())
+                navigate(binding.urlBar.text.toString())
                 true
             } else {
                 false
             }
         }
 
+        installEdgeSwipes()
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (canGoBack) {
-                    session.goBack()
+                val tab = activeTab
+                if (tab != null && tab.canGoBack) {
+                    tab.session.goBack()
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
                 }
             }
         })
-
-        val startUrl = intent?.getStringExtra("url")
-            ?: intent?.dataString
-            ?: START_URL
-        session.loadUri(startUrl)
     }
 
-    private var mediaPlaying = false
+    override fun onDestroy() {
+        if (ui === this) ui = null
+        super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val url = intent.getStringExtra("url") ?: intent.dataString
+        if (url != null) {
+            activeTab?.session?.loadUri(url)
+        }
+    }
+
+    private fun showMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        menu.menu.add(0, MENU_RELOAD, 0, "リロード")
+        menu.menu.add(0, MENU_NEW_TAB, 1, "新しいタブ")
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_RELOAD -> activeTab?.session?.reload()
+                MENU_NEW_TAB -> openNewTab(START_URL)
+            }
+            true
+        }
+        menu.show()
+    }
+
+    /**
+     * Back/forward by edge swipe: a swipe starting within the left
+     * screen edge and moving right goes back; from the right edge
+     * moving left goes forward. The listener only observes (never
+     * consumes), so page touches, scrolling and in-page gestures are
+     * unaffected.
+     */
+    private fun installEdgeSwipes() {
+        val density = resources.displayMetrics.density
+        val edgeWidthPx = 28 * density
+        val thresholdPx = 72 * density
+        var downX = 0f
+        var downY = 0f
+        var edge = 0 // -1 = left edge, +1 = right edge, 0 = not an edge touch
+        binding.geckoView.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    edge = when {
+                        event.x < edgeWidthPx -> -1
+                        event.x > view.width - edgeWidthPx -> 1
+                        else -> 0
+                    }
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (edge != 0) {
+                        val dx = event.x - downX
+                        val dy = abs(event.y - downY)
+                        val tab = activeTab
+                        if (tab != null) {
+                            if (edge == -1 && dx > thresholdPx && dy < dx * 0.75f) {
+                                tab.session.goBack()
+                            } else if (edge == 1 && dx < -thresholdPx && dy < -dx * 0.75f) {
+                                tab.session.goForward()
+                            }
+                        }
+                    }
+                    edge = 0
+                }
+                MotionEvent.ACTION_CANCEL -> edge = 0
+            }
+            false
+        }
+    }
+
+    private fun navigate(input: String) {
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return
+        val url = when {
+            trimmed.startsWith("http://") || trimmed.startsWith("https://") ||
+                trimmed.startsWith("about:") -> trimmed
+            trimmed.contains('.') && !trimmed.contains(' ') ->
+                "https://" + trimmed
+            else -> "https://duckduckgo.com/?q=" +
+                URLEncoder.encode(trimmed, "UTF-8")
+        }
+        binding.urlBar.setText(url)
+        activeTab?.session?.loadUri(url)
+        binding.geckoView.requestFocus()
+        val imm = getSystemService(InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(binding.urlBar.windowToken, 0)
+        binding.urlBar.clearFocus()
+    }
 
     /** Push the current playback state into MediaPlaybackService. */
     private fun updateMediaService(playing: Boolean?, metadata: MediaSession.Metadata?) {
@@ -295,33 +548,4 @@ class MainActivity : AppCompatActivity() {
         stopService(Intent(this, MediaPlaybackService::class.java))
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        val url = intent.getStringExtra("url") ?: intent.dataString
-        if (url != null && ::session.isInitialized) {
-            session.loadUri(url)
-        }
-    }
-
-    private fun navigate(binding: ActivityMainBinding, input: String) {
-        val trimmed = input.trim()
-        if (trimmed.isEmpty()) return
-        val url = when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") ||
-                trimmed.startsWith("about:") -> trimmed
-            trimmed.contains('.') && !trimmed.contains(' ') ->
-                "https://" + trimmed
-            else -> "https://duckduckgo.com/?q=" +
-                URLEncoder.encode(trimmed, "UTF-8")
-        }
-        binding.urlBar.setText(url)
-        session.loadUri(url)
-        binding.geckoView.requestFocus()
-        val imm = getSystemService(InputMethodManager::class.java)
-        imm?.hideSoftInputFromWindow(binding.urlBar.windowToken, 0)
-        binding.urlBar.clearFocus()
-    }
-
-    @Suppress("unused")
-    private fun unusedUriImport(): Uri? = null
 }
