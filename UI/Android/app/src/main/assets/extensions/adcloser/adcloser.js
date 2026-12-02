@@ -38,8 +38,8 @@
   var CLOSE_TEXTS = ["×", "✕", "✖", "閉じる", "広告を閉じる", "Close", "Close ad", "CLOSE"];
   var SKIP_TEXTS = ["スキップ", "広告をスキップ", "Skip", "Skip Ad", "Skip ad", "SKIP AD"];
   var MINIMIZE_TEXTS = ["−", "－", "最小化", "Minimize", "MINIMIZE", "Collapse", "折りたたむ"];
-  var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|sponsor|banner|promo|advert/i;
-  var AD_IFRAME_SRC = /googlesyndication|doubleclick|googleadservices|amazon-adsystem|adnxs|adsrvr|taboola|outbrain|mgid|propellerads|adcash|popads/i;
+  var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|yads|sponsor|banner|promo|advert/i;
+  var AD_IFRAME_SRC = /googlesyndication|doubleclick|googleadservices|amazon-adsystem|adnxs|adsrvr|taboola|outbrain|mgid|propellerads|adcash|popads|yimg|yads|geniee|microad|imobile|adstir|fluct|criteo|pubmatic|rubiconproject|openx|logly|popin|teads|triplelift|indexexchange|sharethrough|smartadserver|adform|zucks|amoad|adgeneration/i;
 
   var clicked = new WeakSet();
 
@@ -96,8 +96,38 @@
         tryClick(el, isSkip ? 320 : 140, isSkip ? 100 : 140);
       }
       scanStickyAds();
+      scanAdIframes();
     } catch (e) {
       // A hostile page must never break the scanner loop.
+    }
+  }
+
+  // Tier 4: the ad iframes themselves, wherever they sit. In-page
+  // rectangles (Yahoo News and friends serve them from yimg/yads)
+  // and the fixed bars glued to the top or bottom of the screen
+  // both start life as an iframe from an ad network. Hide the
+  // iframe, then climb to the wrapper that exists only to hold it —
+  // a wrapper counts as ad-only when it carries an ad marker, or
+  // when it holds nothing but the frame and a sliver of text.
+  function scanAdIframes() {
+    var frames = document.querySelectorAll("iframe");
+    for (var i = 0; i < frames.length; i++) {
+      var frame = frames[i];
+      if (!AD_IFRAME_SRC.test(frame.src || frame.getAttribute("src") || "")) continue;
+      hideElement(frame);
+      var fixed = fixedAncestor(frame, 6);
+      if (fixed && containsAdEvidence(fixed)) hideElement(fixed);
+      var node = frame.parentElement;
+      for (var depth = 0; depth < 4 && node; depth++) {
+        if (node === document.body || node === document.documentElement) break;
+        var text = (node.textContent || "").trim();
+        var adOnly = AD_CONTEXT.test(markerOf(node)) ||
+          (node.querySelectorAll("iframe").length >= 1 && text.length < 40 &&
+            node.children.length <= 3);
+        if (!adOnly) break;
+        hideElement(node);
+        node = node.parentElement;
+      }
     }
   }
 
