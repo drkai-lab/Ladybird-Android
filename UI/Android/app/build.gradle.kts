@@ -7,12 +7,20 @@ android {
     namespace = "org.ladybird.android"
     compileSdk = 35
 
+    // youtubedl-android executes binaries out of the native library
+    // directory, so the .so files must be extracted on install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     defaultConfig {
         applicationId = "org.ladybird.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.5.0"
 
         // Interim browsing engine: GeckoView (Mozilla Gecko). The Ladybird
         // engine (LibWeb/LibJS) is not linked yet; see
@@ -89,4 +97,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("org.mozilla.geckoview:geckoview:138.0.20250517143237")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    // yt-dlp for Android (OSS, junkfood02 fork of youtubedl-android;
+    // the yt-dlp binary itself updates at runtime without an app update)
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }

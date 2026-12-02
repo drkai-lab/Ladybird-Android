@@ -18,12 +18,15 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.GridView
+import android.widget.ListView
 import android.widget.PopupMenu
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.ladybird.android.databinding.ActivityMainBinding
+import org.ladybird.android.databinding.QueueCellBinding
 import org.ladybird.android.databinding.TabCellBinding
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.Autocomplete
@@ -72,6 +75,9 @@ class MainActivity : AppCompatActivity() {
         var canGoBack: Boolean = false
     }
 
+    /** One entry of the video play queue. */
+    data class QueueItem(val url: String, val title: String)
+
     companion object {
         private const val TAG = "LadybirdAndroid"
         private const val START_URL = "https://ladybird.org/"
@@ -83,7 +89,17 @@ class MainActivity : AppCompatActivity() {
         var activeTabIndex: Int = -1
         var ui: MainActivity? = null
 
+        /** Video play queue, shared across tabs. Guarded by itself. */
+        val playQueue = mutableListOf<QueueItem>()
+        const val QUEUE_SCHEME = "ladybird-queue://"
+
         const val MENU_NEW_TAB = 2
+        const val MENU_QUEUE_FRONT = 3
+        const val MENU_QUEUE_END = 4
+        const val MENU_QUEUE_OPEN = 5
+        const val MENU_SAVE_MUSIC = 6
+        const val MENU_PLAYLISTS = 7
+        const val MENU_YTDLP_UPDATE = 8
 
         val activeTab: Tab?
             get() = tabs.getOrNull(activeTabIndex)
@@ -114,7 +130,8 @@ class MainActivity : AppCompatActivity() {
                 extensionsInstallStarted = true
                 for ((name, path) in listOf(
                     "Antike" to "resource://android/assets/extensions/antike/",
-                    "uBlock Origin" to "resource://android/assets/extensions/ublock/"
+                    "uBlock Origin" to "resource://android/assets/extensions/ublock/",
+                    "Play Queue" to "resource://android/assets/extensions/playqueue/"
                 )) {
                     created.webExtensionController
                         .installBuiltIn(path)
@@ -139,6 +156,16 @@ class MainActivity : AppCompatActivity() {
                 session: GeckoSession,
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny>? {
+                if (request.uri.startsWith(QUEUE_SCHEME)) {
+                    // The play-queue extension reports end-of-playback
+                    // with this navigation: pop the queue head and play
+                    // it here instead.
+                    val next = synchronized(playQueue) {
+                        if (playQueue.isEmpty()) null else playQueue.removeAt(0)
+                    }
+                    if (next != null) tab.session.loadUri(next.url)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 tab.url = request.uri
                 if (tab === activeTab) refreshUrlBar()
                 return null
@@ -382,6 +409,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         ui = this
 
+        // Warm up yt-dlp in the background (first init extracts its
+        // bundled Python/yt-dlp; downloads would block on it otherwise).
+        MusicDownloader.initAsync(applicationContext)
+
         // targetSdk 35 enforces edge-to-edge: keep content clear of the
         // status and navigation bars. The bottom padding also follows
         // the IME, so the bottom URL bar stays visible above the
@@ -458,13 +489,113 @@ class MainActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
         menu.menu.add(0, MENU_NEW_TAB, 0, "新しいタブ")
+        menu.menu.add(0, MENU_QUEUE_FRONT, 1, "キューの先頭に追加")
+        menu.menu.add(0, MENU_QUEUE_END, 2, "キューの最後尾に追加")
+        menu.menu.add(0, MENU_QUEUE_OPEN, 3, "再生キューを開く")
+        menu.menu.add(0, MENU_SAVE_MUSIC, 4, "音楽として保存（オフライン）")
+        menu.menu.add(0, MENU_PLAYLISTS, 5, "プレイリストを開く")
+        menu.menu.add(0, MENU_YTDLP_UPDATE, 6, "yt-dlpを更新")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
+                MENU_QUEUE_FRONT -> addToQueue(front = true)
+                MENU_QUEUE_END -> addToQueue(front = false)
+                MENU_QUEUE_OPEN -> showQueueDialog()
+                MENU_SAVE_MUSIC -> saveCurrentAsMusic()
+                MENU_PLAYLISTS -> startActivity(Intent(this, PlaylistActivity::class.java))
+                MENU_YTDLP_UPDATE -> {
+                    Toast.makeText(this, "yt-dlpを更新しています…", Toast.LENGTH_SHORT).show()
+                    MusicDownloader.updateAsync(this) { message ->
+                        runOnUiThread {
+                            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             }
             true
         }
         menu.show()
+    }
+
+    // --- Play queue ---
+
+    private fun addToQueue(front: Boolean) {
+        val tab = activeTab ?: return
+        if (!tab.url.startsWith("http")) {
+            Toast.makeText(this, "追加できるページがありません", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val item = QueueItem(tab.url, tab.title.ifEmpty { tab.url })
+        synchronized(playQueue) {
+            if (front) playQueue.add(0, item) else playQueue.add(item)
+        }
+        Toast.makeText(
+            this,
+            if (front) "キューの先頭に追加しました" else "キューの最後尾に追加しました",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showQueueDialog() {
+        val listView = ListView(this)
+        lateinit var dialog: AlertDialog
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = playQueue.size
+            override fun getItem(position: Int) = playQueue[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                val cellBinding = if (convertView == null) {
+                    QueueCellBinding.inflate(layoutInflater, parent, false)
+                } else {
+                    QueueCellBinding.bind(convertView)
+                }
+                val item = playQueue[position]
+                cellBinding.queueTitle.text = item.title
+                cellBinding.queueUrl.text = item.url
+                cellBinding.queueRemove.setOnClickListener {
+                    synchronized(playQueue) { playQueue.removeAt(position) }
+                    notifyDataSetChanged()
+                }
+                return cellBinding.root
+            }
+        }
+        listView.adapter = adapter
+        listView.setOnItemClickListener { _, _, position, _ ->
+            val chosen = synchronized(playQueue) {
+                val item = playQueue[position]
+                playQueue.subList(0, position + 1).clear()
+                item
+            }
+            activeTab?.session?.loadUri(chosen.url)
+            dialog.dismiss()
+        }
+        dialog = AlertDialog.Builder(this)
+            .setTitle("再生キュー (${playQueue.size})")
+            .setView(listView)
+            .setNeutralButton("全て消去") { _, _ ->
+                synchronized(playQueue) { playQueue.clear() }
+            }
+            .setNegativeButton("閉じる", null)
+            .create()
+        dialog.show()
+    }
+
+    // --- Offline music ---
+
+    private fun saveCurrentAsMusic() {
+        val tab = activeTab ?: return
+        if (!tab.url.startsWith("http")) {
+            Toast.makeText(this, "保存できるページがありません", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(
+            this,
+            "音楽としてダウンロード開始: ${tab.title.ifEmpty { tab.url }}",
+            Toast.LENGTH_SHORT
+        ).show()
+        MusicDownloader.downloadAsync(this, MusicLibrary(this), tab.url) { message ->
+            runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
+        }
     }
 
     /** Reload the current page without using the cache. */
@@ -559,7 +690,11 @@ class MainActivity : AppCompatActivity() {
     private fun stopMediaService() {
         MediaPlaybackService.currentGeckoSession = null
         mediaPlaying = false
-        stopService(Intent(this, MediaPlaybackService::class.java))
+        // Offline playback shares the service; a web-media stop event
+        // must not kill it.
+        if (!MediaPlaybackService.localPlaybackActive) {
+            stopService(Intent(this, MediaPlaybackService::class.java))
+        }
     }
 
 }

@@ -1,0 +1,1 @@
+{"browser_specific_settings":{"gecko":{"id":"playqueue@ladybird-android.local"}},"content_scripts":[{"js":["queue.js"],"matches":["*://*.youtube.com/*"],"run_at":"document_idle"}],"description":"Reports end-of-playback so the browser can advance its play queue.","manifest_version":2,"name":"Ladybird Play Queue","version":"1.0"}
