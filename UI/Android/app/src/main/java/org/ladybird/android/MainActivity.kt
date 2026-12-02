@@ -8,6 +8,7 @@ package org.ladybird.android
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
@@ -30,6 +31,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.ladybird.android.databinding.ActivityMainBinding
 import org.ladybird.android.databinding.QueueCellBinding
 import org.ladybird.android.databinding.TabCellBinding
@@ -74,6 +76,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var mediaPlaying = false
+
+    /** True while a YouTube video is presented in app fullscreen. */
+    private var inFullscreen = false
 
     /** One browser tab: a GeckoSession plus the chrome state we show. */
     class Tab(val session: GeckoSession) {
@@ -385,11 +390,24 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
-                // Pages may not take over the screen on their own:
-                // deny every fullscreen request (the No Fullscreen
-                // extension also disables the API on the page side).
+                // Fullscreen is honored on YouTube only (the user's
+                // choice): the player's fullscreen button is a
+                // deliberate tap, so the video gets a true fullscreen
+                // presentation — portrait, following the sensor even
+                // upside down, with the app chrome and the system
+                // bars hidden — and the player's exit button (or
+                // Back) restores everything. On every other site the
+                // old rule stands: no page may take over the screen,
+                // so the request is refused here as well as on the
+                // page side (the No Fullscreen extension).
                 if (fullScreen) {
-                    session.exitFullScreen()
+                    if (isYouTubeUrl(tab.url)) {
+                        setFullscreenUi(true)
+                    } else {
+                        session.exitFullScreen()
+                    }
+                } else {
+                    setFullscreenUi(false)
                 }
             }
         }
@@ -849,6 +867,15 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val tab = activeTab
+                if (inFullscreen && tab != null) {
+                    // Back leaves fullscreen first; the player's own
+                    // exit button reaches the same place through
+                    // onFullScreen. setFullscreenUi is called directly
+                    // too, in case the page state ever desyncs.
+                    tab.session.exitFullScreen()
+                    setFullscreenUi(false)
+                    return
+                }
                 if (tab != null && tab.canGoBack) {
                     goBackWithGuard(tab)
                 } else {
@@ -1198,6 +1225,40 @@ class MainActivity : AppCompatActivity() {
         val imm = getSystemService(InputMethodManager::class.java)
         imm?.hideSoftInputFromWindow(binding.urlBar.windowToken, 0)
         binding.urlBar.clearFocus()
+    }
+
+    private fun isYouTubeUrl(url: String): Boolean {
+        val host = android.net.Uri.parse(url).host ?: return false
+        return host == "youtube.com" || host.endsWith(".youtube.com")
+    }
+
+    /**
+     * Enter or leave the app's fullscreen presentation. Entering
+     * hides every piece of app chrome and the system bars, and lets
+     * the window follow the orientation sensor in portrait —
+     * including upside down, so flipping the phone flips the video.
+     * Leaving restores the chrome, the bars and free orientation.
+     */
+    private fun setFullscreenUi(enter: Boolean) {
+        if (enter == inFullscreen) return
+        inFullscreen = enter
+        val controller = WindowInsetsControllerCompat(window, binding.root)
+        if (enter) {
+            binding.bottomBar.visibility = View.GONE
+            binding.progressBar.visibility = View.GONE
+            binding.newsFeedButton.visibility = View.GONE
+            binding.swipeRefresh.isEnabled = false
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            binding.bottomBar.visibility = View.VISIBLE
+            binding.swipeRefresh.isEnabled = true
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            refreshChrome()
+        }
     }
 
     /** Push the current playback state into MediaPlaybackService. */
