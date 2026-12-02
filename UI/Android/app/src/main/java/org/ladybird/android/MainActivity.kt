@@ -93,6 +93,15 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "LadybirdAndroid"
         private const val START_URL = "https://duckduckgo.com/"
+
+        // Shown at the homepage's top-left corner: the Google News
+        // "For you" feed — the web counterpart of the Discover feed
+        // on a Pixel's leftmost home screen. It goes through
+        // Google's account chooser, so it can be opened with a
+        // different Google account than the one signed in here.
+        private const val NEWS_FEED_URL =
+            "https://accounts.google.com/AccountChooser?continue=" +
+                "https%3A%2F%2Fnews.google.com%2Fforyou"
         private var runtime: GeckoRuntime? = null
         private var extensionsInstallStarted = false
         private var loginStore: LoginStore? = null
@@ -529,6 +538,19 @@ class MainActivity : AppCompatActivity() {
         if (!binding.urlBar.hasFocus()) {
             binding.urlBar.setText(activeTab?.url ?: "")
         }
+        updateNewsFeedButton()
+    }
+
+    /** The homepage is the DuckDuckGo start page (not a results page). */
+    private fun isHomePage(url: String): Boolean =
+        url.startsWith("https://duckduckgo.com") &&
+            !url.contains("?q=") && !url.contains("&q=")
+
+    /** The news-feed link only lives on the homepage, top-left. */
+    private fun updateNewsFeedButton() {
+        val tab = activeTab
+        binding.newsFeedButton.visibility =
+            if (tab != null && isHomePage(tab.url)) View.VISIBLE else View.GONE
     }
 
     // --- Tab switcher (Brave-style grid) ---
@@ -641,6 +663,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.tabsButton.setOnClickListener { showTabSwitcher() }
+        binding.newsFeedButton.setOnClickListener { openNewTab(NEWS_FEED_URL) }
         // Reload happens only by pulling down from the top of the page
         // (or by pressing Enter on the current URL, see navigate()).
         // Reloads always bypass the cache.
