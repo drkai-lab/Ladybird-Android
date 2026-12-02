@@ -110,6 +110,13 @@ ErrorOr<Vector<ByteString>> get_paths_for_helper_process(StringView process_name
 #else
     TRY(paths.try_append(ByteString::formatted("{}/{}", application_path, process_name)));
 #endif
+#if defined(AK_OS_ANDROID)
+    // In the Android app (LadyBird-KAI) the helper services ship as
+    // native libraries inside the APK — libladybird-render.so and
+    // friends — extracted into the app's native library directory,
+    // which is also where the running hub executable lives.
+    TRY(paths.try_append(ByteString::formatted("{}/lib{}.so", application_path, process_name)));
+#endif
     // NOTE: Add platform-specific paths here
     return paths;
 }
