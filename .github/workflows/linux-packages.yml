@@ -48,6 +48,9 @@ jobs:
     name: Linux x86_64, Release, Clang — .deb + Arch package
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
     container:
       image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.11.21
       options: --ulimit core=1
@@ -406,9 +409,25 @@ jobs:
           path: packages/*
           if-no-files-found: error
 
-      - name: Attach the packages to the release
-        if: ${{ steps.version.outputs.release_tag != '' }}
+  # Attaching runs as its own small job on the runner host: the
+  # Ladybird CI container image does not ship the GitHub CLI, so
+  # 'gh release upload' inside the build container fails with
+  # 'gh: command not found'. The host has gh preinstalled.
+  attach-release:
+    name: Attach the packages to the release
+    needs: build-linux
+    if: ${{ needs.build-linux.outputs.release_tag != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: ladybird-kai-linux-x86_64-${{ needs.build-linux.outputs.version }}
+          path: packages
+
+      - name: Upload the packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
-        run: gh release upload "$RELEASE_TAG" packages/* --clobber
+          RELEASE_TAG: ${{ needs.build-linux.outputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" packages/* --clobber --repo "$GITHUB_REPOSITORY"
