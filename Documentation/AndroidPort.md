@@ -145,15 +145,52 @@ Gecko runtime at startup.
 1. ✅ Fork upstream as `Ladybird-Android`; keep upstream code untouched so
    syncing with upstream stays a merge, not a rewrite.
 2. ✅ Android shell app + CI producing a debug APK.
-3. ⬜ Cross-compile the non-UI Lagom libraries (AK, LibCore, LibUnicode,
+3. ✅ Cross-compile the non-UI Lagom libraries (AK, LibCore, LibUnicode,
    LibJS) for `arm64-android` in CI; fix toolchain fallout.
-4. ⬜ Add vcpkg Android triplet support for the LibWeb dependency set.
-5. ⬜ Build LibWeb + a headless WebContent service for Android; render a
+4. ✅ Add vcpkg Android triplet support for the LibWeb dependency set.
+5. ✅ Build LibWeb + a headless WebContent service for Android; render a
    static page to an off-screen Skia surface in a test.
 6. ⬜ Wire the JNI bridge: URL loading, input, painted frames on a
    `SurfaceView` in the shell.
 7. ⬜ Split helper processes into Android services; redo sandboxing.
 8. ⬜ Daily-driver polish: tabs UI, downloads, settings, crash reports.
 
-Steps 3–5 are the long pole: they are engine work, measured in weeks, not
-a packaging change. Progress and verification notes belong in this file.
+## Verification notes (2026-12-03)
+
+Steps 3–5 are done. The probe workflow
+(`.github/workflows/libweb-android-probe.yml`) builds all 20 targets for
+arm64 Android, including LibWeb and every service binary. The last
+blocker was not code: `vcpkg.json` requested Skia for Android with only
+the `vulkan` feature, so vcpkg configured Skia with
+`skia_use_freetype=false` and libskia shipped without any font manager.
+Adding `freetype`, `harfbuzz` and `icu` to the Android Skia entry fixed
+the Compositor link.
+
+The stripped binaries (229 MB total) depend only on Android system
+libraries, so they can ship inside the APK as `lib*.so` entries in
+`jniLibs/arm64-v8a` and be executed from `nativeLibraryDir`.
+
+On a Pixel 10a, with the binaries in `/data/local/tmp` and `HOME` /
+`XDG_*` pointed at a writable directory (including `XDG_RUNTIME_DIR`,
+without which profile creation fails):
+
+- `ladybird-hub --headless` runs to completion (exit 0) and spawns the
+  full service set.
+- A local test page renders exactly: layout, Skia paint and text.
+- `http://example.org/` renders the real multilingual page.
+- `https://example.org/` renders once `SSL_CERT_FILE` points at a
+  Mozilla CA bundle — Android has no CA store path the TLS layer can
+  find, so the app must ship a bundle. Without it, HTTPS pages stay
+  blank.
+- The hub's default `--screenshot-delay` is 1 s, which captures a blank
+  frame before first paint; 5 s captures the rendered page. A blank
+  screenshot is a timing artifact, not a rendering failure.
+- Known gap: Arabic-script text renders as tofu boxes. The resource
+  fonts lack Arabic coverage; bundling Noto fonts is part of step 6.
+
+Remaining integration design for steps 6–7: package the service
+binaries in the APK, spawn them from the app with the environment
+above (plus `SSL_CERT_FILE` for the bundled CA), and host the view
+through the JNI bridge (`UI/Android/app/src/main/cpp/ladybird_jni.cpp`,
+currently a stub) backed by LibWebView, presenting compositor frames
+on a `SurfaceView`.
