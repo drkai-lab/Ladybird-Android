@@ -1043,7 +1043,7 @@ class MainActivity : AppCompatActivity() {
                 pendingTimestamp.remove(session)
             }
             if (leftover != null) shareText(tab.title.ifEmpty { url }, url)
-        }, 1500)
+        }, 2500)
         try {
             port.postMessage(JSONObject().put("type", "getTimestamp"))
         } catch (e: Exception) {
