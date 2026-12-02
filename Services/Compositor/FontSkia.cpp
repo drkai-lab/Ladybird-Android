@@ -22,10 +22,7 @@
 #include <core/SkSurfaceProps.h>
 #include <core/SkTypeface.h>
 #include <ports/SkFontMgr_empty.h>
-#if defined(AK_OS_ANDROID)
-#    include <ports/SkFontMgr_android.h>
-#    include <ports/SkFontScanner_FreeType.h>
-#endif
+
 
 #if defined(USE_FONTCONFIG)
 #    include <LibGfx/Font/GlobalFontConfig.h>
@@ -150,14 +147,11 @@ sk_sp<SkTypeface> make_skia_typeface(Gfx::Typeface const& typeface)
         return skia_typeface;
 
     // FreeType also loads some data that the font manager of the platform does not.
-#if defined(AK_OS_ANDROID)
-    // The vcpkg Skia build for Android does not ship the custom empty
-    // font manager; the Android system font manager loads typefaces
-    // from streams just as well.
-    static NeverDestroyed<sk_sp<SkFontMgr>> font_manager { SkFontMgr_New_Android(nullptr, SkFontScanner_Make_FreeType()) };
-#else
+    // The vcpkg Skia build for Android does not link the Android system font
+    // manager (or its font scanner) into libskia, so Android uses the custom
+    // empty manager like the other platforms; it loads typefaces from streams
+    // through FreeType, which is all this fallback needs.
     static NeverDestroyed<sk_sp<SkFontMgr>> font_manager { SkFontMgr_New_Custom_Empty() };
-#endif
     if (auto skia_typeface = (*font_manager)->makeFromStream(std::make_unique<SkMemoryStream>(data), SkFontArguments {}.setCollectionIndex(static_cast<int>(typeface.collection_index()))))
         return skia_typeface;
 
