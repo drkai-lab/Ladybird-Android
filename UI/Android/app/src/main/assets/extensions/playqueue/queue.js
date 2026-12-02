@@ -18,27 +18,37 @@
   // (the visibilitychange path), and the media session then simply
   // reports that pause. So the page must never learn it was hidden:
   // report the document as permanently visible and swallow the
-  // visibilitychange event before the page's listeners see it. The
-  // same approach as the long-standing "background play fix"
-  // extensions. Playback then continues in the background, driven
-  // by the app's media service as designed.
+  // visibilitychange event before the page's listeners see it.
+  //
+  // This MUST run in the page's own script world. A first version
+  // did the defineProperty from this content script directly and
+  // changed nothing on device: content scripts see DOM objects
+  // through Xray wrappers, so properties defined there are
+  // invisible to page code. Injecting a <script> element runs the
+  // same code as the page itself, where it takes effect.
   try {
-    Object.defineProperty(document, "hidden", {
-      get: function () { return false; },
-      configurable: true
-    });
-    Object.defineProperty(document, "visibilityState", {
-      get: function () { return "visible"; },
-      configurable: true
-    });
-    var swallowVisibility = function (event) {
-      event.stopImmediatePropagation();
-    };
-    document.addEventListener("visibilitychange", swallowVisibility, true);
-    window.addEventListener("visibilitychange", swallowVisibility, true);
+    var keepalive = document.createElement("script");
+    keepalive.textContent =
+      "(function () {\n" +
+      "  try {\n" +
+      "    Object.defineProperty(document, 'hidden', {\n" +
+      "      get: function () { return false; }, configurable: true\n" +
+      "    });\n" +
+      "    Object.defineProperty(document, 'visibilityState', {\n" +
+      "      get: function () { return 'visible'; }, configurable: true\n" +
+      "    });\n" +
+      "    var swallow = function (event) {\n" +
+      "      event.stopImmediatePropagation();\n" +
+      "    };\n" +
+      "    document.addEventListener('visibilitychange', swallow, true);\n" +
+      "    window.addEventListener('visibilitychange', swallow, true);\n" +
+      "  } catch (e) {}\n" +
+      "})();";
+    (document.documentElement || document.head).appendChild(keepalive);
+    keepalive.remove();
   } catch (e) {
-    // If the page forbids redefining these, background playback
-    // keeps its old behavior; nothing else here depends on it.
+    // If injection is refused, background playback keeps its old
+    // behavior; nothing else here depends on it.
   }
   var attachedTo = null;
   function onEnded() {
