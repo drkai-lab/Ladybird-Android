@@ -251,6 +251,15 @@ class MainActivity : AppCompatActivity() {
                 if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW &&
                     (request.uri.startsWith("http://") || request.uri.startsWith("https://"))
                 ) {
+                    // Google News exception (the user's choice): links
+                    // out of the News feed — the articles themselves —
+                    // stay in the current tab instead of spawning one.
+                    // tab.url still holds the opener page here, because
+                    // this branch returns before it is updated.
+                    if (android.net.Uri.parse(tab.url).host == "news.google.com") {
+                        session.loadUri(request.uri)
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
                     // window.open / target=_blank: GeckoView leaves new
                     // windows to the app. Open a tab for it — this is
                     // also what popup-style sign-in flows (e.g. Google
@@ -813,7 +822,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.tabsButton.setOnClickListener { showTabSwitcher() }
-        binding.newsFeedButton.setOnClickListener { openNewTab(NEWS_FEED_URL) }
+        // Google News opens in the current tab, not a new one (the
+        // user's choice). The account chooser on the way in still
+        // allows picking a different Google account.
+        binding.newsFeedButton.setOnClickListener {
+            activeTab?.session?.loadUri(NEWS_FEED_URL)
+        }
         // Reload happens only by pulling down from the top of the page
         // (or by pressing Enter on the current URL, see navigate()).
         // Reloads always bypass the cache.
