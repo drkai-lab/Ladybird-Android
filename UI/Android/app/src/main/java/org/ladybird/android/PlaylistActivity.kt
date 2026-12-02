@@ -85,7 +85,7 @@ class PlaylistActivity : AppCompatActivity() {
         binding.trackList.adapter = adapter
         binding.trackList.setOnItemClickListener { _, _, position, _ -> playFrom(position) }
         binding.trackList.setOnItemLongClickListener { _, _, position, _ ->
-            showTrackActions(viewTracks[position])
+            showTrackActions(position, viewTracks[position])
             true
         }
         binding.playlistSelectButton.setOnClickListener { showPlaylistChooser() }
@@ -172,6 +172,10 @@ class PlaylistActivity : AppCompatActivity() {
     }
 
     private fun reload() {
+        // The library snapshots its file at construction; without a
+        // refresh, a download that finished while this screen was
+        // open would never appear in the list.
+        library.refresh()
         viewTracks = currentPlaylist?.let { library.playlistTracks(it) } ?: library.tracks()
         binding.playlistCurrentLabel.text =
             currentPlaylist?.let { "プレイリスト: $it (${viewTracks.size}曲)" }
@@ -202,15 +206,27 @@ class PlaylistActivity : AppCompatActivity() {
         Toast.makeText(this, "再生: ${slice.first().title}", Toast.LENGTH_SHORT).show()
     }
 
-    private fun showTrackActions(track: MusicLibrary.Track) {
+    private fun showTrackActions(position: Int, track: MusicLibrary.Track) {
         val actions = mutableListOf("プレイリストに追加")
-        if (currentPlaylist != null) actions.add("このプレイリストから外す")
+        if (currentPlaylist != null) {
+            if (position > 0) actions.add("上へ移動")
+            if (position < viewTracks.size - 1) actions.add("下へ移動")
+            actions.add("このプレイリストから外す")
+        }
         actions.add("ファイルごと削除")
         AlertDialog.Builder(this)
             .setTitle(track.title)
             .setItems(actions.toTypedArray()) { _, which ->
                 when (actions[which]) {
                     "プレイリストに追加" -> showAddToPlaylist(track)
+                    "上へ移動" -> {
+                        library.moveInPlaylist(currentPlaylist!!, position, position - 1)
+                        reload()
+                    }
+                    "下へ移動" -> {
+                        library.moveInPlaylist(currentPlaylist!!, position, position + 1)
+                        reload()
+                    }
                     "このプレイリストから外す" -> {
                         library.removeFromPlaylist(currentPlaylist!!, track.id)
                         reload()

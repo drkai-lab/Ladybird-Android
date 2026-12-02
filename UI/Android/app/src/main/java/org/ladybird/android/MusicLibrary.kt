@@ -49,10 +49,19 @@ class MusicLibrary(context: Context) {
     fun fileFor(track: Track): File = File(dir, track.fileName)
 
     fun addTrack(track: Track) = synchronized(lock) {
+        // Another instance (the playlist screen) may have edited
+        // playlists since this instance was created; re-read first
+        // so saving does not clobber those edits.
+        load()
         trackList.removeAll { it.id == track.id }
         trackList.add(track)
         saveLocked()
     }
+
+    /** Re-read the library file. Instances snapshot the file at
+     *  construction, so a screen that stays open while a download
+     *  finishes elsewhere must refresh to see the new track. */
+    fun refresh() = load()
 
     fun deleteTrack(id: String) = synchronized(lock) {
         val track = trackList.firstOrNull { it.id == id } ?: return@synchronized
@@ -92,12 +101,25 @@ class MusicLibrary(context: Context) {
         saveLocked()
     }
 
+    /** Move a track within a playlist (reorder). */
+    fun moveInPlaylist(name: String, fromIndex: Int, toIndex: Int) = synchronized(lock) {
+        val playlist = playlistList.firstOrNull { it.name == name } ?: return@synchronized
+        if (fromIndex !in playlist.trackIds.indices || toIndex !in playlist.trackIds.indices) {
+            return@synchronized
+        }
+        val id = playlist.trackIds.removeAt(fromIndex)
+        playlist.trackIds.add(toIndex, id)
+        saveLocked()
+    }
+
     fun playlistTracks(name: String): List<Track> = synchronized(lock) {
         val playlist = playlistList.firstOrNull { it.name == name } ?: return@synchronized emptyList()
         playlist.trackIds.mapNotNull { id -> trackList.firstOrNull { it.id == id } }
     }
 
     private fun load() = synchronized(lock) {
+        trackList.clear()
+        playlistList.clear()
         if (!metaFile.exists()) return@synchronized
         try {
             val root = JSONObject(metaFile.readText())
