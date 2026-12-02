@@ -38,6 +38,13 @@
             android:singleLine="true" />
 
         <Button
+            android:id="@+id/reloadButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="48dp"
+            android:text="⟳" />
+
+        <Button
             android:id="@+id/tabsButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

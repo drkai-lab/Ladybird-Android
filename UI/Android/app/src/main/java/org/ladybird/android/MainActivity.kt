@@ -408,6 +408,7 @@ class MainActivity : AppCompatActivity() {
             attachActiveTab()
         }
 
+        binding.reloadButton.setOnClickListener { activeTab?.session?.reload() }
         binding.tabsButton.setOnClickListener { showTabSwitcher() }
         binding.menuButton.setOnClickListener { view -> showMenu(view) }
         binding.urlBar.setOnEditorActionListener { _, actionId, event ->
