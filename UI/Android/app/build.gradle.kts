@@ -8,10 +8,14 @@ android {
     compileSdk = 35
 
     // youtubedl-android executes binaries out of the native library
-    // directory, so the .so files must be extracted on install.
+    // directory, so the .so files must be extracted on install. The
+    // LibWeb engine services ship the same way (libladybird-*.so,
+    // fetched by the Android workflow from the engine release) and
+    // are real executables, so the packager must not strip them.
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libladybird-*.so"
         }
     }
 

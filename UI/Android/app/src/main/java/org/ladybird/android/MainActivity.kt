@@ -10,6 +10,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -26,6 +27,7 @@ import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.ListView
 import android.widget.PopupMenu
+import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -144,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         const val MENU_DOWNLOADS = 9
         const val MENU_CHECK_UPDATE = 10
         const val MENU_SHARE_MARK = 11
+        const val MENU_LIBWEB = 12
 
         // --- Extension ports (bookmark/timestamp sharing) ---
 
@@ -942,6 +945,7 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, MENU_DOWNLOADS, 7, "ダウンロード")
         menu.menu.add(0, MENU_CHECK_UPDATE, 8, "アップデートを確認")
         menu.menu.add(0, MENU_SHARE_MARK, 9, "しおりを共有（YouTube）")
+        menu.menu.add(0, MENU_LIBWEB, 10, "LibWebで開く（試験）")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
@@ -999,10 +1003,50 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 MENU_SHARE_MARK -> shareTimestampLink()
+                MENU_LIBWEB -> openWithLibWeb()
             }
             true
         }
         menu.show()
+    }
+
+    // --- LibWeb engine (stage 1: headless render preview) ---
+
+    /**
+     * Render the current page with the bundled Ladybird engine
+     * (LibWeb) instead of GeckoView and show the result. Slow —
+     * the engine takes several seconds — and view-only; it exists
+     * to prove the engine runs inside the app while the live
+     * presentation is built.
+     */
+    private fun openWithLibWeb() {
+        val url = activeTab?.url?.takeIf { it.startsWith("http") } ?: START_URL
+        Toast.makeText(
+            this, "LibWebで描画しています…（最大2分かかります）",
+            Toast.LENGTH_LONG
+        ).show()
+        Thread {
+            val result = EngineRunner.render(this, url)
+            runOnUiThread {
+                val bitmap = result.png?.let { BitmapFactory.decodeFile(it.absolutePath) }
+                if (result.ok && bitmap != null) {
+                    val image = ImageView(this)
+                    image.setImageBitmap(bitmap)
+                    image.adjustViewBounds = true
+                    AlertDialog.Builder(this)
+                        .setTitle("LibWeb描画プレビュー")
+                        .setView(image)
+                        .setPositiveButton("閉じる", null)
+                        .show()
+                } else {
+                    AlertDialog.Builder(this)
+                        .setTitle("LibWebで描画できませんでした")
+                        .setMessage(result.log.ifEmpty { "(ログなし)" })
+                        .setPositiveButton("閉じる", null)
+                        .show()
+                }
+            }
+        }.start()
     }
 
     // --- Bookmark (timestamp) sharing ---
