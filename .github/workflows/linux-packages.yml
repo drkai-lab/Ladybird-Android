@@ -188,12 +188,15 @@ jobs:
           # crates enabled, Meta/CMake/rust_crate.cmake overwrites the
           # JOB_POOLS property that use_linker.cmake set up, and ninja
           # then fails with "unknown pool name 'link_pool'".)
+          # (No CMAKE_<LANG>_COMPILER_LAUNCHER either: Ladybird sets
+          # ccache up itself in Meta/CMake/setup_ccache.cmake, and a
+          # bare '-D..._LAUNCHER=ccache' from the command line ended
+          # up resolved to a non-existent path inside the workspace,
+          # failing every compile with 'ccache: not found'.)
           cmake --preset Release -B Build \
             -DLADYBIRD_BASELINE_CPU_TARGET=ON \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DPython3_EXECUTABLE="${{ env.pythonLocation }}/bin/python" \
             "-DLADYBIRD_VERSION=${RELEASE_VERSION}"
 
