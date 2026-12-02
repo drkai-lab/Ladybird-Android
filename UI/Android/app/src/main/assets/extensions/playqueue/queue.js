@@ -10,6 +10,36 @@
 // denies the navigation and nothing happens.
 (function () {
   "use strict";
+
+  // Background-play keepalive. Diagnosis on a real build showed the
+  // app's media foreground service stays alive and foreground when
+  // the app is backgrounded, yet YouTube playback still stops: the
+  // page itself pauses the video when it learns it became hidden
+  // (the visibilitychange path), and the media session then simply
+  // reports that pause. So the page must never learn it was hidden:
+  // report the document as permanently visible and swallow the
+  // visibilitychange event before the page's listeners see it. The
+  // same approach as the long-standing "background play fix"
+  // extensions. Playback then continues in the background, driven
+  // by the app's media service as designed.
+  try {
+    Object.defineProperty(document, "hidden", {
+      get: function () { return false; },
+      configurable: true
+    });
+    Object.defineProperty(document, "visibilityState", {
+      get: function () { return "visible"; },
+      configurable: true
+    });
+    var swallowVisibility = function (event) {
+      event.stopImmediatePropagation();
+    };
+    document.addEventListener("visibilitychange", swallowVisibility, true);
+    window.addEventListener("visibilitychange", swallowVisibility, true);
+  } catch (e) {
+    // If the page forbids redefining these, background playback
+    // keeps its old behavior; nothing else here depends on it.
+  }
   var attachedTo = null;
   function onEnded() {
     window.location.href = "ladybird-queue://next";
