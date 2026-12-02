@@ -6,7 +6,14 @@
 
 package org.ladybird.android
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -24,6 +31,7 @@ import java.util.concurrent.Executors
 object MusicDownloader {
 
     private const val TAG = "LadybirdMusic"
+    private const val CHANNEL_ID = "downloads"
     private val executor = Executors.newSingleThreadExecutor()
 
     @Volatile
@@ -100,12 +108,49 @@ object MusicDownloader {
                         durationSec = info.duration
                     )
                 )
+                notifyDownloaded(appContext, title)
                 done("保存しました: $title")
             } catch (e: Exception) {
                 Log.e(TAG, "download failed for $url", e)
                 done("ダウンロード失敗: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Post a "download complete" notification (the user's request):
+     * the completion Toast is easy to miss once the user has moved
+     * on to another app. Tapping the notification opens the
+     * playlist/library screen where the track now lives.
+     */
+    private fun notifyDownloaded(context: Context, title: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val manager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID, "ダウンロード", NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
+        val openLibrary = PendingIntent.getActivity(
+            context,
+            title.hashCode(),
+            Intent(context, PlaylistActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("ダウンロードが完了しました")
+            .setContentText(title)
+            .setContentIntent(openLibrary)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(title.hashCode(), notification)
     }
 
     private fun ensureInit(appContext: Context) {
