@@ -46,6 +46,10 @@ concurrency:
 jobs:
   build-linux:
     name: Linux x86_64, Release, Clang — .deb + Arch package
+    # Only version releases (v*) get Linux packages. Other releases
+    # (the components channel, the internal engine-binary store)
+    # must not trigger a desktop build or receive its packages.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     outputs:
