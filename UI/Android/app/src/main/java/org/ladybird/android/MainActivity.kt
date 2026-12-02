@@ -15,6 +15,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -518,39 +520,52 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Snapshot the tab's page for the tab switcher. Only the tab
-     * currently on screen has a display to capture from, so this is
-     * called when a page finishes loading, when the user switches
-     * away from a tab, and when the switcher opens.
+     * Snapshot the tab's page for the tab switcher. Only the tab on
+     * screen can be captured (GeckoSession.display is package-private
+     * in GeckoView 138, so this goes through PixelCopy on the
+     * GeckoView's SurfaceView instead). Called when a page finishes
+     * loading, when the user switches away from a tab, and when the
+     * switcher opens.
      */
     private fun captureThumbnail(tab: Tab, onDone: (() -> Unit)? = null) {
-        val display = try {
-            tab.session.display
-        } catch (e: Exception) {
-            null
-        }
-        if (display == null) {
+        if (tab !== activeTab) {
             onDone?.invoke()
             return
         }
-        display.capturePixels().accept(
-            { bmp ->
-                if (bmp != null && bmp.width > 0 && bmp.height > 0) {
-                    val targetWidth = 360
-                    tab.thumbnail = if (bmp.width > targetWidth) {
-                        val scale = targetWidth.toFloat() / bmp.width
-                        Bitmap.createScaledBitmap(
-                            bmp, targetWidth,
-                            (bmp.height * scale).toInt().coerceAtLeast(1), true
-                        )
-                    } else {
-                        bmp
-                    }
-                }
-                onDone?.invoke()
-            },
-            { onDone?.invoke() }
+        val surface = findSurfaceView(binding.geckoView)
+        if (surface == null || surface.width <= 0 || surface.height <= 0) {
+            onDone?.invoke()
+            return
+        }
+        val targetWidth = 360
+        val scale = targetWidth.toFloat() / surface.width
+        val bitmap = Bitmap.createBitmap(
+            targetWidth,
+            (surface.height * scale).toInt().coerceAtLeast(1),
+            Bitmap.Config.ARGB_8888
         )
+        try {
+            PixelCopy.request(
+                surface, null, bitmap,
+                { result ->
+                    if (result == PixelCopy.SUCCESS) tab.thumbnail = bitmap
+                    onDone?.invoke()
+                },
+                Handler(Looper.getMainLooper())
+            )
+        } catch (e: Exception) {
+            onDone?.invoke()
+        }
+    }
+
+    private fun findSurfaceView(view: View): SurfaceView? {
+        if (view is SurfaceView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findSurfaceView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun closeTab(index: Int) {
