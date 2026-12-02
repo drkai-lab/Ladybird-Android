@@ -88,4 +88,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("org.mozilla.geckoview:geckoview:138.0.20250517143237")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 }

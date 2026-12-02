@@ -83,7 +83,6 @@ class MainActivity : AppCompatActivity() {
         var activeTabIndex: Int = -1
         var ui: MainActivity? = null
 
-        const val MENU_RELOAD = 1
         const val MENU_NEW_TAB = 2
 
         val activeTab: Tab?
@@ -174,7 +173,10 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
-                if (tab === activeTab) binding.progressBar.visibility = View.GONE
+                if (tab === activeTab) {
+                    binding.progressBar.visibility = View.GONE
+                    binding.swipeRefresh.isRefreshing = false
+                }
             }
         }
         session.contentDelegate = object : GeckoSession.ContentDelegate {
@@ -408,8 +410,11 @@ class MainActivity : AppCompatActivity() {
             attachActiveTab()
         }
 
-        binding.reloadButton.setOnClickListener { activeTab?.session?.reload() }
         binding.tabsButton.setOnClickListener { showTabSwitcher() }
+        // Reload happens only by pulling down from the top of the page
+        // (or by pressing Enter on the current URL, see navigate()).
+        // Reloads always bypass the cache.
+        binding.swipeRefresh.setOnRefreshListener { reloadBypassingCache() }
         binding.menuButton.setOnClickListener { view -> showMenu(view) }
         binding.urlBar.setOnEditorActionListener { _, actionId, event ->
             val isGo = actionId == EditorInfo.IME_ACTION_GO ||
@@ -452,16 +457,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, MENU_RELOAD, 0, "リロード")
-        menu.menu.add(0, MENU_NEW_TAB, 1, "新しいタブ")
+        menu.menu.add(0, MENU_NEW_TAB, 0, "新しいタブ")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                MENU_RELOAD -> activeTab?.session?.reload()
                 MENU_NEW_TAB -> openNewTab(START_URL)
             }
             true
         }
         menu.show()
+    }
+
+    /** Reload the current page without using the cache. */
+    private fun reloadBypassingCache() {
+        activeTab?.session?.reload(GeckoSession.LOAD_FLAGS_BYPASS_CACHE)
     }
 
     /**
@@ -522,7 +530,12 @@ class MainActivity : AppCompatActivity() {
                 URLEncoder.encode(trimmed, "UTF-8")
         }
         binding.urlBar.setText(url)
-        activeTab?.session?.loadUri(url)
+        if (url == activeTab?.url) {
+            // Enter on the current URL is a reload, not a fresh load.
+            reloadBypassingCache()
+        } else {
+            activeTab?.session?.loadUri(url)
+        }
         binding.geckoView.requestFocus()
         val imm = getSystemService(InputMethodManager::class.java)
         imm?.hideSoftInputFromWindow(binding.urlBar.windowToken, 0)
