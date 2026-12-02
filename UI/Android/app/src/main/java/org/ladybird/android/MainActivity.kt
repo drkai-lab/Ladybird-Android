@@ -25,6 +25,7 @@ import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.MediaSession
 import java.net.URLEncoder
 
 /**
@@ -38,7 +39,10 @@ import java.net.URLEncoder
  * Japanese lists on a ja locale) ship as built-in WebExtensions under
  * assets/extensions/ and are installed into the runtime at startup.
  * Saved logins use GeckoView's Autocomplete API with app-side storage
- * encrypted by the Android Keystore (see LoginStore).
+ * encrypted by the Android Keystore (see LoginStore). Background media
+ * playback (e.g. YouTube audio with the app backgrounded) uses
+ * GeckoView's MediaSession API plus a mediaPlayback foreground service
+ * (see MediaPlaybackService).
  *
  * Test hook: launch with an extra named "url" (or an ACTION_VIEW intent)
  * to open that page instead of the start page, e.g.
@@ -99,6 +103,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // The media-playback foreground service needs its notification
+        // visible; on API 33+ that is a runtime permission.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 0)
+        }
         val binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -145,6 +158,38 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 binding.progressBar.visibility = View.GONE
+            }
+        }
+        // Background playback: GeckoView's MediaSession events drive the
+        // foreground MediaPlaybackService, which keeps the process (and
+        // therefore the audio) alive while the app is in the background
+        // and mirrors play/pause/stop into a media notification.
+        session.mediaSessionDelegate = object : MediaSession.Delegate {
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
+                MediaPlaybackService.currentGeckoSession = mediaSession
+                updateMediaService(playing = true, metadata = null)
+            }
+
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                MediaPlaybackService.currentGeckoSession = mediaSession
+                updateMediaService(playing = false, metadata = null)
+            }
+
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) {
+                stopMediaService()
+            }
+
+            override fun onDeactivated(session: GeckoSession, mediaSession: MediaSession) {
+                stopMediaService()
+            }
+
+            override fun onMetadata(
+                session: GeckoSession,
+                mediaSession: MediaSession,
+                metadata: MediaSession.Metadata
+            ) {
+                MediaPlaybackService.currentGeckoSession = mediaSession
+                updateMediaService(playing = null, metadata = metadata)
             }
         }
         session.promptDelegate = object : GeckoSession.PromptDelegate {
@@ -226,6 +271,28 @@ class MainActivity : AppCompatActivity() {
             ?: intent?.dataString
             ?: START_URL
         session.loadUri(startUrl)
+    }
+
+    private var mediaPlaying = false
+
+    /** Push the current playback state into MediaPlaybackService. */
+    private fun updateMediaService(playing: Boolean?, metadata: MediaSession.Metadata?) {
+        if (playing != null) mediaPlaying = playing
+        val intent = Intent(this, MediaPlaybackService::class.java).apply {
+            action = MediaPlaybackService.ACTION_UPDATE
+            putExtra(MediaPlaybackService.EXTRA_PLAYING, mediaPlaying)
+            if (metadata != null) {
+                putExtra(MediaPlaybackService.EXTRA_TITLE, metadata.title)
+                putExtra(MediaPlaybackService.EXTRA_ARTIST, metadata.artist)
+            }
+        }
+        androidx.core.content.ContextCompat.startForegroundService(this, intent)
+    }
+
+    private fun stopMediaService() {
+        MediaPlaybackService.currentGeckoSession = null
+        mediaPlaying = false
+        stopService(Intent(this, MediaPlaybackService::class.java))
     }
 
     override fun onNewIntent(intent: Intent) {
