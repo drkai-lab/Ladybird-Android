@@ -1,5 +1,7 @@
 # Ladybird-Android (fork by AppWizz Kai)
 
+The Android app is named **LadyBird−KAI**.
+
 This repository is **AppWizz Kai's fork** of Ladybird: an Android version
 of the Ladybird browser. Upstream Ladybird has no Android app; everything
 below is unique to this fork. The fork's own files are © 2026 AppWizz Kai

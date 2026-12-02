@@ -113,7 +113,7 @@ object UpdateChecker {
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
             .setContentTitle("アップデートがあります")
-            .setContentText("Ladybird Android $tag が公開されました")
+            .setContentText("LadyBird−KAI $tag が公開されました")
             .setContentIntent(openPage)
             .setAutoCancel(true)
             .build()

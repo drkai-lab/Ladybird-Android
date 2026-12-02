@@ -62,7 +62,7 @@ object FileDownloader {
                 val manager =
                     appContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                 manager.addCompletedDownload(
-                    filename, "Ladybird Android", true, mime, path, length, true
+                    filename, "LadyBird−KAI", true, mime, path, length, true
                 )
                 toast(appContext, "ダウンロード完了: $filename")
             } catch (e: Exception) {
