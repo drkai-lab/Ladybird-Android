@@ -167,6 +167,22 @@ jobs:
           cp Build/android-probe/bin/ladybird-* probe-logs/bin/ 2>/dev/null || true
           # Runtime resources (themes, fonts, CA certs, ...) for on-device runs.
           cp -r Build/android-probe/resources probe-logs/resources 2>/dev/null || true
+          # Ground truth for the Compositor link failures: which Skia
+          # font-manager / typeface factories did vcpkg actually put
+          # into the installed archives, and in which archive?
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          VLIB=Build/android-probe/vcpkg_installed/arm64-android-mesonhost/lib
+          {
+            echo "== installed libs =="
+            ls "$VLIB"
+            for a in "$VLIB"/*.a; do
+              hits=$("$NM" --defined-only "$a" 2>/dev/null | grep -E "SkFontMgr|SkFontScanner|Make_Fontations|SkTypeface_FreeType" | head -30)
+              if [ -n "$hits" ]; then
+                echo "== $a"
+                echo "$hits"
+              fi
+            done
+          } > probe-logs/skia-font-symbols.txt 2>&1 || true
           ls Build/android-probe/ >> probe-logs/env.txt 2>&1 || true
           ls -la probe-logs/ probe-logs/buildtrees/ || true
 
