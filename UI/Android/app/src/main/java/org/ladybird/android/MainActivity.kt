@@ -1147,7 +1147,9 @@ class MainActivity : AppCompatActivity() {
             "音楽としてダウンロード開始: ${tab.title.ifEmpty { tab.url }}",
             Toast.LENGTH_SHORT
         ).show()
-        MusicDownloader.downloadAsync(this, MusicLibrary(this), tab.url) { message ->
+        MusicDownloader.downloadAsync(
+            this, MusicLibrary(this), tab.url, tab.title.ifEmpty { tab.url }
+        ) { message ->
             runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show() }
         }
     }

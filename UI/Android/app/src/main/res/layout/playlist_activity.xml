@@ -5,6 +5,16 @@
     android:orientation="vertical"
     android:padding="8dp">
 
+    <!-- Live download progress (and failures that stay until
+         dismissed), rendered by PlaylistActivity from
+         MusicDownloader's download states. -->
+    <LinearLayout
+        android:id="@+id/downloadsBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

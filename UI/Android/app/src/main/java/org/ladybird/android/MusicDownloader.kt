@@ -15,9 +15,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.util.Log
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
@@ -29,16 +31,28 @@ import org.json.JSONObject
  * (updateYoutubeDL), so extractor fixes ship without an app update.
  * All work runs on a single background thread.
  *
- * Two defences against the way these downloads usually break:
+ * Hard-won lessons baked in here:
  *
- * - The bundled yt-dlp goes stale as sites change their players.
- *   initAsync refreshes it in the background when the last
+ * - ffmpeg has its OWN init in this library (FFmpeg.init) and
+ *   YoutubeDL.init does not call it. Without it the download itself
+ *   succeeds but the audio-extraction post-processing dies with
+ *   "ffprobe and ffmpeg not found". Both are initialized together.
+ * - The bundled yt-dlp goes stale as sites change their players,
+ *   so initAsync refreshes it in the background when the last
  *   successful self-update is more than a day old (the manual
  *   "yt-dlpを更新" menu entry does the same on demand).
  * - YouTube increasingly refuses some player clients ("sign in to
  *   confirm you're not a bot" and friends). A failed attempt is
  *   retried with the next player client — default, then android,
  *   tv, and web_safari — which clears most of those refusals.
+ * - A download that produces no progress for a long while is
+ *   stuck, not slow: a watchdog destroys the yt-dlp process so
+ *   the failure surfaces instead of hanging silently forever.
+ *
+ * Live progress is published as [DownloadState]s; the playlist
+ * screen renders them (progress bar + speed), and a failure stays
+ * visible there until dismissed — a download's outcome is never
+ * carried by a transient Toast alone.
  */
 object MusicDownloader {
 
@@ -47,20 +61,91 @@ object MusicDownloader {
     private const val PREFS = "ytdlp"
     private const val KEY_LAST_UPDATE = "last_update_ms"
     private const val UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000L
+    private const val STALL_LIMIT_MS = 120_000L
 
     /** Player clients to try, in order; null = yt-dlp's default. */
     private val PLAYER_CLIENTS = listOf(null, "android", "tv", "web_safari")
+
+    private val SPEED_PATTERN = Regex("""at\s+([0-9.]+\s*[KMG]iB/s)""")
 
     private val executor = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var initialized = false
 
+    // --- Observable download state (playlist screen) ---
+
+    /** One download's live state. [error] non-null = finished, failed. */
+    data class DownloadState(
+        val id: String,
+        val label: String,
+        val percent: Float?,
+        val speedText: String?,
+        val etaSeconds: Long?,
+        val error: String?
+    )
+
+    private val stateLock = Any()
+    private val states = LinkedHashMap<String, DownloadState>()
+    private val listeners = CopyOnWriteArrayList<(List<DownloadState>) -> Unit>()
+
+    fun downloadStates(): List<DownloadState> =
+        synchronized(stateLock) { states.values.toList() }
+
+    /** Register a state listener; it fires immediately with the
+     *  current states and then on every change. */
+    fun addProgressListener(listener: (List<DownloadState>) -> Unit) {
+        listeners.add(listener)
+        listener(downloadStates())
+    }
+
+    fun removeProgressListener(listener: (List<DownloadState>) -> Unit) {
+        listeners.remove(listener)
+    }
+
+    /** Dismiss a finished (failed) download's row. */
+    fun dismissDownloadState(id: String) {
+        val changed = synchronized(stateLock) {
+            val current = states[id]
+            if (current != null && current.error != null) {
+                states.remove(id)
+                true
+            } else {
+                false
+            }
+        }
+        if (changed) notifyListeners()
+    }
+
+    private fun putState(state: DownloadState) {
+        synchronized(stateLock) { states[state.id] = state }
+        notifyListeners()
+    }
+
+    private fun removeState(id: String) {
+        synchronized(stateLock) { states.remove(id) }
+        notifyListeners()
+    }
+
+    private fun notifyListeners() {
+        val snapshot = downloadStates()
+        for (listener in listeners) {
+            try {
+                listener(snapshot)
+            } catch (e: Exception) {
+                Log.w(TAG, "progress listener failed", e)
+            }
+        }
+    }
+
+    // --- Library lifecycle ---
+
     fun initAsync(context: Context) {
         val appContext = context.applicationContext
         executor.execute {
             try {
                 YoutubeDL.init(appContext)
+                FFmpeg.init(appContext)
                 initialized = true
                 Log.i(TAG, "yt-dlp ready: ${YoutubeDL.version(appContext)}")
                 maybeAutoUpdate(appContext)
@@ -109,32 +194,45 @@ object MusicDownloader {
         }
     }
 
+    // --- Downloads ---
+
     /** Download the audio of [url] into the offline music library. */
     fun downloadAsync(
         context: Context,
         library: MusicLibrary,
         url: String,
+        label: String,
         done: (String) -> Unit
     ) {
         val appContext = context.applicationContext
+        val id = "dl-" + url.hashCode()
         executor.execute {
+            putState(DownloadState(id, label, null, null, null, null))
             try {
                 ensureInit(appContext)
                 var lastError: String? = null
                 for (client in PLAYER_CLIENTS) {
                     try {
-                        val title = downloadOnce(appContext, library, url, client)
+                        val title = downloadOnce(appContext, library, url, client, id)
+                        removeState(id)
                         notifyDownloaded(appContext, title)
                         done("保存しました: $title")
                         return@execute
                     } catch (e: Exception) {
                         Log.w(TAG, "download attempt failed (client=$client) for $url", e)
                         lastError = e.message ?: lastError
+                        // The next attempt starts from zero again.
+                        putState(DownloadState(id, label, null, null, null, null))
                     }
                 }
-                done("ダウンロード失敗: ${lastError ?: "不明なエラー"}")
+                val message = lastError ?: "不明なエラー"
+                // Keep the failure on the playlist screen until the
+                // user dismisses it — never Toast-only.
+                putState(DownloadState(id, label, null, null, null, message))
+                done("ダウンロード失敗: $message")
             } catch (e: Exception) {
                 Log.e(TAG, "download failed for $url", e)
+                putState(DownloadState(id, label, null, null, null, e.message ?: "不明なエラー"))
                 done("ダウンロード失敗: ${e.message}")
             }
         }
@@ -146,12 +244,14 @@ object MusicDownloader {
      * the info JSON yt-dlp writes next to the file (--write-info-json),
      * so no separate getInfo round trip is needed; the file itself is
      * found by diffing the library directory across the attempt.
+     * Progress is published into the shared [DownloadState] for [id].
      */
     private fun downloadOnce(
         appContext: Context,
         library: MusicLibrary,
         url: String,
-        playerClient: String?
+        playerClient: String?,
+        stateId: String
     ): String {
         val before = library.dir.list()?.toSet() ?: emptySet()
         val request = YoutubeDLRequest(url).apply {
@@ -165,7 +265,58 @@ object MusicDownloader {
             }
             addOption("-o", File(library.dir, "%(id)s.%(ext)s").absolutePath)
         }
-        val response = YoutubeDL.execute(request)
+        val processId = "$stateId-${playerClient ?: "default"}"
+        var lastProgressAt = System.currentTimeMillis()
+        var lastNotifiedAt = 0L
+        var lastPercent = -1f
+        @Volatile var finished = false
+        // Stall watchdog: no progress for STALL_LIMIT_MS means the
+        // process is stuck; destroy it so execute() returns and the
+        // failure (or the next client attempt) can proceed.
+        val watchdog = Thread {
+            while (!finished) {
+                try {
+                    Thread.sleep(10_000)
+                } catch (e: InterruptedException) {
+                    break
+                }
+                if (!finished &&
+                    System.currentTimeMillis() - lastProgressAt > STALL_LIMIT_MS
+                ) {
+                    Log.w(TAG, "download stalled; destroying process $processId")
+                    YoutubeDL.destroyProcessById(processId)
+                    break
+                }
+            }
+        }
+        watchdog.isDaemon = true
+        watchdog.start()
+        val response = try {
+            YoutubeDL.execute(request, processId) { progress, eta, line ->
+                lastProgressAt = System.currentTimeMillis()
+                val speed = SPEED_PATTERN.find(line)?.groupValues?.get(1)
+                val now = System.currentTimeMillis()
+                val percent = if (progress >= 0f) progress else null
+                if ((percent != null && kotlin.math.abs(percent - lastPercent) >= 1f) ||
+                    now - lastNotifiedAt >= 500
+                ) {
+                    lastPercent = percent ?: lastPercent
+                    lastNotifiedAt = now
+                    val current = synchronized(stateLock) { states[stateId] }
+                    if (current != null && current.error == null) {
+                        putState(
+                            current.copy(
+                                percent = percent ?: current.percent,
+                                speedText = speed ?: current.speedText,
+                                etaSeconds = if (eta >= 0) eta else current.etaSeconds
+                            )
+                        )
+                    }
+                }
+            }
+        } finally {
+            finished = true
+        }
         if (response.exitCode != 0) {
             val tail = response.err?.lines()?.lastOrNull { it.isNotBlank() } ?: "不明なエラー"
             throw IllegalStateException(tail)
@@ -244,6 +395,7 @@ object MusicDownloader {
     private fun ensureInit(appContext: Context) {
         if (!initialized) {
             YoutubeDL.init(appContext)
+            FFmpeg.init(appContext)
             initialized = true
         }
     }

@@ -13,6 +13,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -89,6 +91,78 @@ class PlaylistActivity : AppCompatActivity() {
         binding.playlistSelectButton.setOnClickListener { showPlaylistChooser() }
         binding.playlistNewButton.setOnClickListener { showNewPlaylistDialog() }
         reload()
+        // Live download progress at the top of this screen; the
+        // listener fires immediately with the current states.
+        MusicDownloader.addProgressListener(downloadListener)
+    }
+
+    override fun onDestroy() {
+        MusicDownloader.removeProgressListener(downloadListener)
+        super.onDestroy()
+    }
+
+    /** Whether the last rendered states included an active download;
+     *  when one finishes, the track list below is stale. */
+    private var hadActiveDownload = false
+
+    private val downloadListener: (List<MusicDownloader.DownloadState>) -> Unit =
+        { states -> runOnUiThread { renderDownloads(states) } }
+
+    /**
+     * Render the download states into the box at the top: for each
+     * active download a label, a progress bar and a detail line
+     * (percent · speed · ETA). A failed download stays as a red
+     * error row until tapped away — its outcome is never carried
+     * by a Toast alone.
+     */
+    private fun renderDownloads(states: List<MusicDownloader.DownloadState>) {
+        val box = binding.downloadsBox
+        box.removeAllViews()
+        box.visibility = if (states.isEmpty()) View.GONE else View.VISIBLE
+        val density = resources.displayMetrics.density
+        for (state in states) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, (4 * density).toInt(), 0, (8 * density).toInt())
+            }
+            row.addView(TextView(this).apply {
+                text = state.label
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            if (state.error != null) {
+                row.addView(TextView(this).apply {
+                    text = "ダウンロード失敗: ${state.error}（タップで消す）"
+                    setTextColor(ContextCompat.getColor(context, android.R.color.holo_red_dark))
+                })
+                row.setOnClickListener { MusicDownloader.dismissDownloadState(state.id) }
+            } else {
+                row.addView(ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 100
+                    isIndeterminate = state.percent == null
+                    progress = state.percent?.toInt() ?: 0
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (4 * density).toInt() }
+                })
+                val detail = listOfNotNull(
+                    state.percent?.let { "${it.toInt()}%" },
+                    state.speedText,
+                    state.etaSeconds?.let { eta ->
+                        if (eta < 60) "残り約${eta}秒" else "残り約${eta / 60}分"
+                    }
+                ).joinToString(" · ")
+                row.addView(TextView(this).apply {
+                    text = detail.ifEmpty { "ダウンロード中…" }
+                })
+            }
+            box.addView(row)
+        }
+        val hasActive = states.any { it.error == null }
+        if (hadActiveDownload && !hasActive) reload()
+        hadActiveDownload = hasActive
     }
 
     override fun onResume() {
