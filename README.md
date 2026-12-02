@@ -132,6 +132,29 @@ nothing to Google or Apple.
 
 Downloads: see the [Releases](https://github.com/drkai-lab/Ladybird-Android/releases) page.
 
+## Sponsors
+
+LadyBird−KAI is one developer's project. Sponsorship pays for
+development time: at $850 a month (about ¥130,000) it becomes my
+full-time job. It buys hours, never influence — no feature gating,
+no roadmap votes, no sponsored anything in the browser.
+
+- Sponsor on [GitHub Sponsors](https://github.com/sponsors/drkai-lab)
+  or [Ko-fi](https://ko-fi.com/drkai)
+- Tiers and the sponsor wall live on the
+  [official site's sponsors page](https://kai-neko.com/ladybird/sponsors/)
+
+> 日本語: LadyBird−KAI は個人開発のプロジェクトです。月 $850
+> （約13万円）のスポンサー収入が集まれば、専従で開発できるように
+> なります。支援は [GitHub Sponsors](https://github.com/sponsors/drkai-lab)
+> と [Ko-fi](https://ko-fi.com/drkai)、詳細は
+> [公式サイトのスポンサーページ](https://kai-neko.com/ladybird/ja/sponsors/)
+> にあります。
+
+<!-- SPONSORS:START -->
+No sponsors yet — the first name here could be yours.
+<!-- SPONSORS:END -->
+
 ---
 
 # Ladybird

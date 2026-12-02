@@ -1,6 +1,7 @@
 # Sponsorship for THIS fork (LadyBird-KAI by AppWizz Kai).
 # Upstream Ladybird's own funding links live in the upstream repo;
 # this file intentionally points at the fork's channels only.
-# Ko-fi is live today; GitHub Sponsors gets added here once the
-# account is enrolled (a step only the account owner can do).
+github: drkai-lab
 ko_fi: drkai
+custom:
+  - "https://kai-neko.com/ladybird/sponsors/"
