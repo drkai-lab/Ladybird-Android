@@ -17,6 +17,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.ladybird.android.databinding.PlaylistActivityBinding
 
 /**
@@ -59,6 +61,23 @@ class PlaylistActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = PlaylistActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // This screen draws edge-to-edge like the main one, but
+        // never offset its content for the system bars, so the top
+        // button row ended up buried under the status bar. Add the
+        // bar insets on top of the layout's own padding (the main
+        // screen does the same on its root).
+        val baseLeft = binding.root.paddingLeft
+        val baseTop = binding.root.paddingTop
+        val baseRight = binding.root.paddingRight
+        val baseBottom = binding.root.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(
+                baseLeft + bars.left, baseTop + bars.top,
+                baseRight + bars.right, baseBottom + bars.bottom
+            )
+            insets
+        }
         library = MusicLibrary(this)
 
         binding.trackList.adapter = adapter
