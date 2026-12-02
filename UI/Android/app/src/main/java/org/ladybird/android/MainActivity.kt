@@ -91,6 +91,15 @@ class MainActivity : AppCompatActivity() {
         var guardTargetUrl: String? = null
         var guardUntilMs: Long = 0
         var guardRetries: Int = 0
+
+        // Login autofill: the page URL and origin whose login
+        // prompt was already settled (filled, or declined in the
+        // picker) on this tab. Until the page changes, later
+        // prompts for the same form are dismissed silently, so
+        // clearing the filled fields — or declining the picker —
+        // is respected instead of being undone by a refill.
+        var loginSettledUrl: String = ""
+        var loginSettledOrigin: String = ""
     }
 
     /** One entry of the video play queue. */
@@ -328,6 +337,10 @@ class MainActivity : AppCompatActivity() {
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(session: GeckoSession, url: String) {
                 tab.url = url
+                // A fresh page load re-arms login autofill for the
+                // forms on it (see Tab.loginSettledUrl).
+                tab.loginSettledUrl = ""
+                tab.loginSettledOrigin = ""
                 if (tab === activeTab) {
                     binding.progressBar.visibility = View.VISIBLE
                     binding.progressBar.progress = 0
@@ -377,9 +390,13 @@ class MainActivity : AppCompatActivity() {
         // and mirrors play/pause/stop into a media notification.
         session.mediaSessionDelegate = object : MediaSession.Delegate {
             override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
-                // Web media is always muted (see the Force Mute
-                // extension); enforce it at the session level too.
-                mediaSession.muteAudio(true)
+                // Deliberately no muting here. An earlier version
+                // muted every media session on activation, which
+                // silenced YouTube videos at the engine level even
+                // after the Force Mute extension learned to exempt
+                // YouTube — the page has no way to undo a session
+                // mute. Element-level muting is the Force Mute
+                // extension's job, and Antike mutes YouTube's ads.
             }
 
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
@@ -437,8 +454,24 @@ class MainActivity : AppCompatActivity() {
                 request: GeckoSession.PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>
             ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
                 val options = request.options
+                val origin = options.firstOrNull()?.value?.origin ?: ""
+                // Respect what the user just did: once this form's
+                // prompt was settled — filled, or declined in the
+                // picker — do not fill or ask again until the page
+                // changes. Without this, clearing the filled ID and
+                // password was undone by an immediate refill, and
+                // declining the picker (which also costs the user
+                // their keyboard, see restorePageKeyboard) kept
+                // re-asking on every tap.
+                if (origin.isNotEmpty() && tab.loginSettledOrigin == origin &&
+                    tab.loginSettledUrl == tab.url
+                ) {
+                    return GeckoResult.fromValue(request.dismiss())
+                }
                 if (options.size == 1) {
                     // A single saved login for this origin: fill it in directly.
+                    tab.loginSettledOrigin = origin
+                    tab.loginSettledUrl = tab.url
                     return GeckoResult.fromValue(request.confirm(options[0]))
                 }
                 val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
@@ -450,9 +483,23 @@ class MainActivity : AppCompatActivity() {
                 val labels = options.map { it.value.username }.toTypedArray()
                 AlertDialog.Builder(activity)
                     .setTitle("保存済みのログイン情報")
-                    .setItems(labels) { _, which -> result.complete(request.confirm(options[which])) }
-                    .setNegativeButton("キャンセル") { _, _ -> result.complete(request.dismiss()) }
-                    .setOnCancelListener { result.complete(request.dismiss()) }
+                    .setItems(labels) { _, which ->
+                        tab.loginSettledOrigin = origin
+                        tab.loginSettledUrl = tab.url
+                        result.complete(request.confirm(options[which]))
+                    }
+                    .setNegativeButton("キャンセル") { _, _ ->
+                        tab.loginSettledOrigin = origin
+                        tab.loginSettledUrl = tab.url
+                        result.complete(request.dismiss())
+                        restorePageKeyboard()
+                    }
+                    .setOnCancelListener {
+                        tab.loginSettledOrigin = origin
+                        tab.loginSettledUrl = tab.url
+                        result.complete(request.dismiss())
+                        restorePageKeyboard()
+                    }
                     .show()
                 return result
             }
@@ -460,6 +507,23 @@ class MainActivity : AppCompatActivity() {
 
         session.open(runtime)
         return tab
+    }
+
+    /**
+     * Give the page its keyboard back after a dialog closes. The
+     * login picker dialog takes the window focus, and the soft
+     * keyboard goes away with it; a user who declined the saved
+     * login wants to type by hand, so refocus the GeckoView and
+     * ask the IME to return for the field still focused in the
+     * page.
+     */
+    private fun restorePageKeyboard() {
+        if (!::binding.isInitialized) return
+        binding.geckoView.postDelayed({
+            binding.geckoView.requestFocus()
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(binding.geckoView, InputMethodManager.SHOW_IMPLICIT)
+        }, 100)
     }
 
     /**

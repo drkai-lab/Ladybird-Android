@@ -261,7 +261,10 @@
     if (v) {
       // 広告中にユーザーが自分で速度を変えた場合 (= 我々の値でない) は尊重して上書きしない
       if (saved.rateByUs && v.playbackRate === cfg.youtubeRate) v.playbackRate = saved.rate;
-      if (saved.mutedByUs && v.muted) v.muted = saved.muted;
+      // 自分がミュートしたなら無条件に戻す。広告中に要素が差し替わったり
+      // ページ側が状態を触ったりすると「今ミュート中か」の確認が外れて、
+      // 本編が無音のまま残ることがあるため。
+      if (saved.mutedByUs) v.muted = saved.muted;
       log('ad end; restored', v.playbackRate, v.muted);
     }
     saved = null;
