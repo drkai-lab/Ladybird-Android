@@ -386,10 +386,15 @@ jobs:
           set -euo pipefail
           OUT="$GITHUB_WORKSPACE/packages"
           dpkg-deb --info "$OUT"/*.deb
+          # (List to files first: piping the listing straight into
+          # 'head' under pipefail killed dpkg-deb with SIGPIPE and
+          # failed the step even though the packages were fine.)
           echo "--- .deb contents (first entries) ---"
-          dpkg-deb --contents "$OUT"/*.deb | head -40
+          dpkg-deb --contents "$OUT"/*.deb > /tmp/deb-contents.txt
+          head -40 /tmp/deb-contents.txt
           echo "--- Arch package contents (first entries) ---"
-          tar -I zstd -tf "$OUT"/*.pkg.tar.zst | head -40
+          tar -I zstd -tf "$OUT"/*.pkg.tar.zst > /tmp/arch-contents.txt
+          head -40 /tmp/arch-contents.txt
           echo "--- .PKGINFO ---"
           tar -I zstd -xOf "$OUT"/*.pkg.tar.zst .PKGINFO
           ls -lh "$OUT"
