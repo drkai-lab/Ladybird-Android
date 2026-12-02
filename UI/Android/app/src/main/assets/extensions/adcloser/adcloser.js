@@ -38,8 +38,44 @@
   var CLOSE_TEXTS = ["×", "✕", "✖", "閉じる", "広告を閉じる", "Close", "Close ad", "CLOSE"];
   var SKIP_TEXTS = ["スキップ", "広告をスキップ", "Skip", "Skip Ad", "Skip ad", "SKIP AD"];
   var MINIMIZE_TEXTS = ["−", "－", "最小化", "Minimize", "MINIMIZE", "Collapse", "折りたたむ"];
-  var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|yads|sponsor|banner|promo|advert/i;
+  var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|ad[-_][0-9]|gpt[-_]?ad|yads|sponsor|banner|promo|advert/i;
   var AD_IFRAME_SRC = /googlesyndication|doubleclick|googleadservices|amazon-adsystem|adnxs|adsrvr|taboola|outbrain|mgid|propellerads|adcash|popads|yimg|yads|geniee|microad|imobile|adstir|fluct|criteo|pubmatic|rubiconproject|openx|logly|popin|teads|triplelift|indexexchange|sharethrough|smartadserver|adform|zucks|amoad|adgeneration/i;
+
+  // Tier 5: ad units that are neither closable nor (reliably)
+  // iframes — Google AdSense units and Google Ad Manager (GPT)
+  // slots are plain elements in the page, filled by script. They
+  // exist only to hold ads, so a stylesheet hides them outright,
+  // before and after they are filled. GIGAZINE is the site that
+  // showed the gap: AdSense + GPT slots + its own house-ad area.
+  var UNIT_CSS = [
+    "ins.adsbygoogle",
+    "div[id^='div-gpt-ad']",
+    "div[id^='google_ads_']",
+    "iframe[id^='google_ads_']",
+    "div[data-google-query-id]",
+    ".gpt-ad"
+  ];
+  var SITE_CSS = {
+    "gigazine.net": ["#houseads-area"]
+  };
+
+  function installUnitCss() {
+    try {
+      var selectors = UNIT_CSS.slice();
+      var host = window.location.hostname || "";
+      for (var domain in SITE_CSS) {
+        if (host === domain || host.slice(-(domain.length + 1)) === "." + domain) {
+          selectors = selectors.concat(SITE_CSS[domain]);
+        }
+      }
+      var style = document.createElement("style");
+      style.id = "ladybird-adcloser-units";
+      style.textContent = selectors.join(",\n") +
+        " { display: none !important; }";
+      (document.head || document.documentElement).appendChild(style);
+    } catch (e) {}
+  }
+  installUnitCss();
 
   var clicked = new WeakSet();
 
