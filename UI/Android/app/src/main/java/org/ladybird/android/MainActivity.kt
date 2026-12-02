@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "LadybirdAndroid"
-        private const val START_URL = "https://ladybird.org/"
+        private const val START_URL = "https://duckduckgo.com/"
         private var runtime: GeckoRuntime? = null
         private var extensionsInstallStarted = false
         private var loginStore: LoginStore? = null
