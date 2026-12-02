@@ -266,22 +266,23 @@ object MusicDownloader {
             addOption("-o", File(library.dir, "%(id)s.%(ext)s").absolutePath)
         }
         val processId = "$stateId-${playerClient ?: "default"}"
-        var lastProgressAt = System.currentTimeMillis()
+        val lastProgressAt =
+            java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
         var lastNotifiedAt = 0L
         var lastPercent = -1f
-        @Volatile var finished = false
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         // Stall watchdog: no progress for STALL_LIMIT_MS means the
         // process is stuck; destroy it so execute() returns and the
         // failure (or the next client attempt) can proceed.
         val watchdog = Thread {
-            while (!finished) {
+            while (!finished.get()) {
                 try {
                     Thread.sleep(10_000)
                 } catch (e: InterruptedException) {
                     break
                 }
-                if (!finished &&
-                    System.currentTimeMillis() - lastProgressAt > STALL_LIMIT_MS
+                if (!finished.get() &&
+                    System.currentTimeMillis() - lastProgressAt.get() > STALL_LIMIT_MS
                 ) {
                     Log.w(TAG, "download stalled; destroying process $processId")
                     YoutubeDL.destroyProcessById(processId)
@@ -293,7 +294,7 @@ object MusicDownloader {
         watchdog.start()
         val response = try {
             YoutubeDL.execute(request, processId) { progress, eta, line ->
-                lastProgressAt = System.currentTimeMillis()
+                lastProgressAt.set(System.currentTimeMillis())
                 val speed = SPEED_PATTERN.find(line)?.groupValues?.get(1)
                 val now = System.currentTimeMillis()
                 val percent = if (progress >= 0f) progress else null
@@ -315,7 +316,7 @@ object MusicDownloader {
                 }
             }
         } finally {
-            finished = true
+            finished.set(true)
         }
         if (response.exitCode != 0) {
             val tail = response.err?.lines()?.lastOrNull { it.isNotBlank() } ?: "不明なエラー"
