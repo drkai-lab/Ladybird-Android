@@ -1,5 +1,6 @@
 package org.ladybird.android
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +15,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.ladybird.android.databinding.ActivityMainBinding
 import org.mozilla.geckoview.AllowOrDeny
+import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
@@ -25,9 +27,12 @@ import java.net.URLEncoder
  * Interim engine: GeckoView (Mozilla Gecko), a real embeddable browser
  * engine, until Ladybird's own LibWeb can be cross-compiled for Android
  * (see Documentation/AndroidPort.md). The system WebView is deliberately
- * not used. Antike (YouTube ad fast-forward) ships as a built-in
- * WebExtension under assets/extensions/antike and is installed into the
- * runtime at startup.
+ * not used. Antike (YouTube ad fast-forward) and uBlock Origin (ad and
+ * tracker blocking; its regional lists auto-select, which covers the
+ * Japanese lists on a ja locale) ship as built-in WebExtensions under
+ * assets/extensions/ and are installed into the runtime at startup.
+ * Saved logins use GeckoView's Autocomplete API with app-side storage
+ * encrypted by the Android Keystore (see LoginStore).
  *
  * Test hook: launch with an extra named "url" (or an ACTION_VIEW intent)
  * to open that page instead of the start page, e.g.
@@ -43,7 +48,8 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "LadybirdAndroid"
         private const val START_URL = "https://ladybird.org/"
         private var runtime: GeckoRuntime? = null
-        private var antikeInstallStarted = false
+        private var extensionsInstallStarted = false
+        private var loginStore: LoginStore? = null
 
         @Synchronized
         fun runtimeFor(activity: MainActivity): GeckoRuntime {
@@ -51,14 +57,35 @@ class MainActivity : AppCompatActivity() {
             if (existing != null) return existing
             val created = GeckoRuntime.create(activity.applicationContext)
             runtime = created
-            if (!antikeInstallStarted) {
-                antikeInstallStarted = true
-                created.webExtensionController
-                    .installBuiltIn("resource://android/assets/extensions/antike/")
-                    .accept(
-                        { ext -> Log.i(TAG, "Antike extension installed: ${ext?.id}") },
-                        { err -> Log.e(TAG, "Antike extension install failed", err) }
-                    )
+
+            val store = LoginStore(activity.applicationContext)
+            loginStore = store
+            created.autocompleteStorageDelegate = object : Autocomplete.StorageDelegate {
+                override fun onLoginFetch(domain: String): GeckoResult<Array<Autocomplete.LoginEntry>> =
+                    GeckoResult.fromValue(store.fetch(domain))
+
+                override fun onLoginFetch(): GeckoResult<Array<Autocomplete.LoginEntry>> =
+                    GeckoResult.fromValue(store.fetchAll())
+
+                override fun onLoginSave(entry: Autocomplete.LoginEntry) {
+                    store.save(entry)
+                    Log.i(TAG, "Saved login for ${entry.origin} (${entry.username})")
+                }
+            }
+
+            if (!extensionsInstallStarted) {
+                extensionsInstallStarted = true
+                for ((name, path) in listOf(
+                    "Antike" to "resource://android/assets/extensions/antike/",
+                    "uBlock Origin" to "resource://android/assets/extensions/ublock/"
+                )) {
+                    created.webExtensionController
+                        .installBuiltIn(path)
+                        .accept(
+                            { ext -> Log.i(TAG, "$name extension installed: ${ext?.id}") },
+                            { err -> Log.e(TAG, "$name extension install failed", err) }
+                        )
+                }
             }
             return created
         }
@@ -112,6 +139,52 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 binding.progressBar.visibility = View.GONE
+            }
+        }
+        session.promptDelegate = object : GeckoSession.PromptDelegate {
+            override fun onLoginSave(
+                session: GeckoSession,
+                request: GeckoSession.PromptDelegate.AutocompleteRequest<Autocomplete.LoginSaveOption>
+            ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                val option = request.options.firstOrNull()
+                if (option == null) {
+                    result.complete(request.dismiss())
+                    return result
+                }
+                val entry = option.value
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("ログイン情報を保存")
+                    .setMessage("${entry.origin}\nユーザー名: ${entry.username}\n\nこのログイン情報を保存しますか？")
+                    .setPositiveButton("保存") { _, _ -> result.complete(request.confirm(option)) }
+                    .setNegativeButton("キャンセル") { _, _ -> result.complete(request.dismiss()) }
+                    .setOnCancelListener { result.complete(request.dismiss()) }
+                    .show()
+                return result
+            }
+
+            override fun onLoginSelect(
+                session: GeckoSession,
+                request: GeckoSession.PromptDelegate.AutocompleteRequest<Autocomplete.LoginSelectOption>
+            ): GeckoResult<GeckoSession.PromptDelegate.PromptResponse> {
+                val options = request.options
+                if (options.size == 1) {
+                    // A single saved login for this origin: fill it in directly.
+                    return GeckoResult.fromValue(request.confirm(options[0]))
+                }
+                val result = GeckoResult<GeckoSession.PromptDelegate.PromptResponse>()
+                if (options.isEmpty()) {
+                    result.complete(request.dismiss())
+                    return result
+                }
+                val labels = options.map { it.value.username }.toTypedArray()
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("保存済みのログイン情報")
+                    .setItems(labels) { _, which -> result.complete(request.confirm(options[which])) }
+                    .setNegativeButton("キャンセル") { _, _ -> result.complete(request.dismiss()) }
+                    .setOnCancelListener { result.complete(request.dismiss()) }
+                    .show()
+                return result
             }
         }
         session.open(runtime)
