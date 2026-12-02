@@ -52,10 +52,10 @@ object FileDownloader {
             ?: "application/octet-stream"
         val body = response.body
         if (body == null) {
-            toast(appContext, "ダウンロードできませんでした")
+            toast(appContext, appContext.getString(R.string.download_cannot))
             return
         }
-        toast(appContext, "ダウンロード開始: $filename")
+        toast(appContext, appContext.getString(R.string.download_started, filename))
         executor.execute {
             try {
                 val (path, length) = save(appContext, body, filename, mime)
@@ -64,9 +64,9 @@ object FileDownloader {
                 manager.addCompletedDownload(
                     filename, "LadyBird−KAI", true, mime, path, length, true
                 )
-                toast(appContext, "ダウンロード完了: $filename")
+                toast(appContext, appContext.getString(R.string.download_done, filename))
             } catch (e: Exception) {
-                toast(appContext, "ダウンロードに失敗しました")
+                toast(appContext, appContext.getString(R.string.download_failed_plain))
             } finally {
                 try {
                     body.close()

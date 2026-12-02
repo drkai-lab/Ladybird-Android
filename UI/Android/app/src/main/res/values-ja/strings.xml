@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Japanese UI strings, used when the system language is Japanese. -->
+<resources>
+    <string name="app_name">LadyBird−KAI</string>
+
+    <!-- Main menu -->
+    <string name="menu_new_tab">新しいタブ</string>
+    <string name="menu_queue_front">キューの先頭に追加</string>
+    <string name="menu_queue_end">キューの最後尾に追加</string>
+    <string name="menu_queue_open">再生キューを開く</string>
+    <string name="menu_save_music">音楽として保存（オフライン）</string>
+    <string name="menu_playlists">プレイリストを開く</string>
+    <string name="menu_ytdlp_update">yt-dlpを更新</string>
+    <string name="menu_downloads">ダウンロード</string>
+    <string name="menu_check_update">アップデートを確認</string>
+    <string name="menu_share_mark">しおりを共有（YouTube）</string>
+    <string name="menu_libweb">LibWebで開く（試験）</string>
+
+    <!-- Main screen -->
+    <string name="news_button">Google ニュース</string>
+    <string name="tabs_title">タブ (%1$d)</string>
+    <string name="tabs_new">＋ 新しいタブ</string>
+    <string name="close">閉じる</string>
+    <string name="ytdlp_updating">yt-dlpを更新しています…</string>
+    <string name="downloads_open_failed">ダウンロードマネージャーを開けませんでした</string>
+    <string name="update_checking">アップデートを確認しています…</string>
+    <string name="update_latest">お使いのバージョンが最新です</string>
+    <string name="update_check_failed">確認できませんでした（通信エラー）</string>
+    <string name="components_updated">コンポーネントを更新しました: %1$s</string>
+    <string name="share_mark_youtube_only">YouTubeの動画ページで使えます</string>
+    <string name="share_bookmark">しおりを共有</string>
+
+    <!-- Login dialogs -->
+    <string name="login_save_title">ログイン情報を保存</string>
+    <string name="login_save_message">%1$s\nユーザー名: %2$s\n\nこのログイン情報を保存しますか？</string>
+    <string name="login_saved_title">保存済みのログイン情報</string>
+    <string name="save">保存</string>
+    <string name="cancel">キャンセル</string>
+
+    <!-- LibWeb preview -->
+    <string name="libweb_rendering">LibWebで描画しています…（最大2分かかります）</string>
+    <string name="libweb_preview_title">LibWeb描画プレビュー</string>
+    <string name="libweb_failed_title">LibWebで描画できませんでした</string>
+    <string name="no_log">(ログなし)</string>
+    <string name="engine_not_bundled">エンジンのバイナリがAPKに入っていません（arm64のみ同梱）</string>
+    <string name="engine_start_failed">起動失敗: %1$s</string>
+    <string name="engine_timeout">タイムアウト（120秒）。ログ:\n%1$s</string>
+
+    <!-- Playlists -->
+    <string name="select_playlist_button">プレイリスト選択</string>
+    <string name="new_playlist_button">＋ 新規プレイリスト</string>
+    <string name="playlist_label">プレイリスト: %1$s (%2$d曲)</string>
+    <string name="downloaded_label">ダウンロード済み (%1$d曲)</string>
+    <string name="shuffle_on">シャッフル: ON</string>
+    <string name="shuffle_off">シャッフル: OFF</string>
+    <string name="loop_all">ループ: 全曲</string>
+    <string name="loop_one">ループ: 1曲</string>
+    <string name="loop_off">ループ: なし</string>
+    <string name="playing_toast">再生: %1$s</string>
+    <string name="action_add_to_playlist">プレイリストに追加</string>
+    <string name="action_move_up">上へ移動</string>
+    <string name="action_move_down">下へ移動</string>
+    <string name="action_remove_from_playlist">このプレイリストから外す</string>
+    <string name="action_delete_file">ファイルごと削除</string>
+    <string name="no_playlists_yet">プレイリストがありません。先に作成してください</string>
+    <string name="add_to_playlist_title">追加先のプレイリスト</string>
+    <string name="added_to_playlist">追加しました: %1$s</string>
+    <string name="downloaded_all">ダウンロード済み（すべて）</string>
+    <string name="choose_playlist_title">表示するプレイリスト</string>
+    <string name="delete_playlist">プレイリストを削除</string>
+    <string name="delete_playlist_title">削除するプレイリスト</string>
+    <string name="new_playlist_title">新規プレイリスト</string>
+    <string name="playlist_name_hint">プレイリスト名</string>
+    <string name="create">作成</string>
+    <string name="downloading">ダウンロード中…</string>
+    <string name="download_failed_tap">ダウンロード失敗: %1$s（タップで消す）</string>
+    <string name="eta_seconds">残り約%1$d秒</string>
+    <string name="eta_minutes">残り約%1$d分</string>
+
+    <!-- Playback service -->
+    <string name="channel_media">メディア再生</string>
+    <string name="action_play">再生</string>
+    <string name="action_pause">一時停止</string>
+    <string name="action_stop">停止</string>
+    <string name="action_prev">前へ</string>
+    <string name="action_next">次へ</string>
+
+    <!-- Downloads -->
+    <string name="channel_downloads">ダウンロード</string>
+    <string name="download_complete">ダウンロードが完了しました</string>
+    <string name="saved_toast">保存しました: %1$s</string>
+    <string name="download_failed">ダウンロード失敗: %1$s</string>
+    <string name="unknown_error">不明なエラー</string>
+    <string name="saved_file_missing">保存ファイルが見つかりません</string>
+    <string name="ytdlp_update_failed">yt-dlp更新に失敗: %1$s</string>
+    <string name="ytdlp_updated">yt-dlp更新: %1$s (版: %2$s)</string>
+    <string name="download_cannot">ダウンロードできませんでした</string>
+    <string name="download_started">ダウンロード開始: %1$s</string>
+    <string name="download_done">ダウンロード完了: %1$s</string>
+    <string name="download_failed_plain">ダウンロードに失敗しました</string>
+
+    <!-- Update notifications -->
+    <string name="channel_updates">アップデート</string>
+    <string name="update_available">アップデートがあります</string>
+    <string name="update_released">LadyBird−KAI %1$s が公開されました</string>
+    <string name="queue_no_page">追加できるページがありません</string>
+    <string name="queue_added_front">キューの先頭に追加しました</string>
+    <string name="queue_added_end">キューの最後尾に追加しました</string>
+    <string name="queue_title">再生キュー (%1$d)</string>
+    <string name="queue_clear_all">全て消去</string>
+    <string name="save_no_page">保存できるページがありません</string>
+    <string name="save_music_started">音楽としてダウンロード開始: %1$s</string>
+</resources>

@@ -156,7 +156,7 @@ class PlaylistActivity : AppCompatActivity() {
             })
             if (state.error != null) {
                 row.addView(TextView(this).apply {
-                    text = "ダウンロード失敗: ${state.error}（タップで消す）"
+                    text = getString(R.string.download_failed_tap, state.error ?: "")
                     setTextColor(ContextCompat.getColor(context, android.R.color.holo_red_dark))
                 })
                 row.setOnClickListener { MusicDownloader.dismissDownloadState(state.id) }
@@ -174,11 +174,11 @@ class PlaylistActivity : AppCompatActivity() {
                     state.percent?.let { "${it.toInt()}%" },
                     state.speedText,
                     state.etaSeconds?.let { eta ->
-                        if (eta < 60) "残り約${eta}秒" else "残り約${eta / 60}分"
+                        if (eta < 60) getString(R.string.eta_seconds, eta) else getString(R.string.eta_minutes, eta / 60)
                     }
                 ).joinToString(" · ")
                 row.addView(TextView(this).apply {
-                    text = detail.ifEmpty { "ダウンロード中…" }
+                    text = detail.ifEmpty { getString(R.string.downloading) }
                 })
             }
             box.addView(row)
@@ -201,17 +201,17 @@ class PlaylistActivity : AppCompatActivity() {
         library.refresh()
         viewTracks = currentPlaylist?.let { library.playlistTracks(it) } ?: library.tracks()
         binding.playlistCurrentLabel.text =
-            currentPlaylist?.let { "プレイリスト: $it (${viewTracks.size}曲)" }
-                ?: "ダウンロード済み (${viewTracks.size}曲)"
+            currentPlaylist?.let { getString(R.string.playlist_label, it, viewTracks.size) }
+                ?: getString(R.string.downloaded_label, viewTracks.size)
         adapter.notifyDataSetChanged()
     }
 
     private fun updateModeButtons() {
-        binding.shuffleButton.text = if (shuffleOn) "シャッフル: ON" else "シャッフル: OFF"
+        binding.shuffleButton.text = if (shuffleOn) getString(R.string.shuffle_on) else getString(R.string.shuffle_off)
         binding.loopButton.text = when (loopMode) {
-            MediaPlaybackService.LOOP_ALL -> "ループ: 全曲"
-            MediaPlaybackService.LOOP_ONE -> "ループ: 1曲"
-            else -> "ループ: なし"
+            MediaPlaybackService.LOOP_ALL -> getString(R.string.loop_all)
+            MediaPlaybackService.LOOP_ONE -> getString(R.string.loop_one)
+            else -> getString(R.string.loop_off)
         }
     }
 
@@ -247,35 +247,39 @@ class PlaylistActivity : AppCompatActivity() {
             putExtra(MediaPlaybackService.EXTRA_LOOP, loopMode)
         }
         ContextCompat.startForegroundService(this, intent)
-        Toast.makeText(this, "再生: ${viewTracks[position].title}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.playing_toast, viewTracks[position].title), Toast.LENGTH_SHORT).show()
     }
 
     private fun showTrackActions(position: Int, track: MusicLibrary.Track) {
-        val actions = mutableListOf("プレイリストに追加")
+        // (id, label) pairs: dispatch by id, never by the localized
+        // label text.
+        val actions = mutableListOf(0 to getString(R.string.action_add_to_playlist))
         if (currentPlaylist != null) {
-            if (position > 0) actions.add("上へ移動")
-            if (position < viewTracks.size - 1) actions.add("下へ移動")
-            actions.add("このプレイリストから外す")
+            if (position > 0) actions.add(1 to getString(R.string.action_move_up))
+            if (position < viewTracks.size - 1) {
+                actions.add(2 to getString(R.string.action_move_down))
+            }
+            actions.add(3 to getString(R.string.action_remove_from_playlist))
         }
-        actions.add("ファイルごと削除")
+        actions.add(4 to getString(R.string.action_delete_file))
         AlertDialog.Builder(this)
             .setTitle(track.title)
-            .setItems(actions.toTypedArray()) { _, which ->
-                when (actions[which]) {
-                    "プレイリストに追加" -> showAddToPlaylist(track)
-                    "上へ移動" -> {
+            .setItems(actions.map { it.second }.toTypedArray()) { _, which ->
+                when (actions[which].first) {
+                    0 -> showAddToPlaylist(track)
+                    1 -> {
                         library.moveInPlaylist(currentPlaylist!!, position, position - 1)
                         reload()
                     }
-                    "下へ移動" -> {
+                    2 -> {
                         library.moveInPlaylist(currentPlaylist!!, position, position + 1)
                         reload()
                     }
-                    "このプレイリストから外す" -> {
+                    3 -> {
                         library.removeFromPlaylist(currentPlaylist!!, track.id)
                         reload()
                     }
-                    "ファイルごと削除" -> {
+                    4 -> {
                         library.deleteTrack(track.id)
                         reload()
                     }
@@ -287,31 +291,31 @@ class PlaylistActivity : AppCompatActivity() {
     private fun showAddToPlaylist(track: MusicLibrary.Track) {
         val playlists = library.playlists()
         if (playlists.isEmpty()) {
-            Toast.makeText(this, "プレイリストがありません。先に作成してください", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, getString(R.string.no_playlists_yet), Toast.LENGTH_LONG).show()
             return
         }
         AlertDialog.Builder(this)
-            .setTitle("追加先のプレイリスト")
+            .setTitle(getString(R.string.add_to_playlist_title))
             .setItems(playlists.map { it.name }.toTypedArray()) { _, which ->
                 library.addToPlaylist(playlists[which].name, track.id)
-                Toast.makeText(this, "追加しました: ${playlists[which].name}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.added_to_playlist, playlists[which].name), Toast.LENGTH_SHORT).show()
             }
             .show()
     }
 
     private fun showPlaylistChooser() {
         val playlists = library.playlists()
-        val labels = listOf("ダウンロード済み（すべて）") + playlists.map { it.name }
+        val labels = listOf(getString(R.string.downloaded_all)) + playlists.map { it.name }
         val builder = AlertDialog.Builder(this)
-            .setTitle("表示するプレイリスト")
+            .setTitle(getString(R.string.choose_playlist_title))
             .setItems(labels.toTypedArray()) { _, which ->
                 currentPlaylist = if (which == 0) null else playlists[which - 1].name
                 reload()
             }
         if (playlists.isNotEmpty()) {
-            builder.setNeutralButton("プレイリストを削除") { _, _ ->
+            builder.setNeutralButton(getString(R.string.delete_playlist)) { _, _ ->
                 AlertDialog.Builder(this)
-                    .setTitle("削除するプレイリスト")
+                    .setTitle(getString(R.string.delete_playlist_title))
                     .setItems(playlists.map { it.name }.toTypedArray()) { _, which ->
                         val name = playlists[which].name
                         library.deletePlaylist(name)
@@ -326,11 +330,11 @@ class PlaylistActivity : AppCompatActivity() {
 
     private fun showNewPlaylistDialog() {
         val input = EditText(this)
-        input.hint = "プレイリスト名"
+        input.hint = getString(R.string.playlist_name_hint)
         AlertDialog.Builder(this)
-            .setTitle("新規プレイリスト")
+            .setTitle(getString(R.string.new_playlist_title))
             .setView(input)
-            .setPositiveButton("作成") { _, _ ->
+            .setPositiveButton(getString(R.string.create)) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) {
                     library.createPlaylist(name)
@@ -338,7 +342,7 @@ class PlaylistActivity : AppCompatActivity() {
                     reload()
                 }
             }
-            .setNegativeButton("キャンセル", null)
+            .setNegativeButton(getString(R.string.cancel), null)
             .show()
     }
 }

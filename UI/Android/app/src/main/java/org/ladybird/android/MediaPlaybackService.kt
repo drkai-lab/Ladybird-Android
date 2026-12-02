@@ -72,7 +72,7 @@ class MediaPlaybackService : Service() {
         super.onCreate()
         platformSession = MediaSession(this, "LadybirdMediaPlayback")
         val channel = NotificationChannel(
-            CHANNEL_ID, "メディア再生", NotificationManager.IMPORTANCE_LOW
+            CHANNEL_ID, getString(R.string.channel_media), NotificationManager.IMPORTANCE_LOW
         )
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -311,11 +311,11 @@ class MediaPlaybackService : Service() {
             .setContentIntent(contentIntent)
             .addAction(
                 if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (playing) "一時停止" else "再生",
+                if (playing) getString(R.string.action_pause) else getString(R.string.action_play),
                 serviceIntent(if (playing) ACTION_PAUSE else ACTION_PLAY, 1)
             )
             .addAction(
-                android.R.drawable.ic_menu_close_clear_cancel, "停止",
+                android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.action_stop),
                 serviceIntent(ACTION_STOP, 2)
             )
             .setStyle(Notification.MediaStyle().setMediaSession(platformSession.sessionToken))
@@ -323,11 +323,11 @@ class MediaPlaybackService : Service() {
 
         if (localMode) {
             builder.addAction(
-                android.R.drawable.ic_media_previous, "前へ",
+                android.R.drawable.ic_media_previous, getString(R.string.action_prev),
                 serviceIntent(ACTION_PREVIOUS, 3)
             )
             builder.addAction(
-                android.R.drawable.ic_media_next, "次へ",
+                android.R.drawable.ic_media_next, getString(R.string.action_next),
                 serviceIntent(ACTION_NEXT, 4)
             )
         }

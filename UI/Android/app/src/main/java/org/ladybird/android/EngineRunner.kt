@@ -78,7 +78,7 @@ object EngineRunner {
      */
     fun render(context: Context, url: String): Result {
         if (!isBundled(context)) {
-            return Result(false, null, "エンジンのバイナリがAPKに入っていません（arm64のみ同梱）")
+            return Result(false, null, context.getString(R.string.engine_not_bundled))
         }
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val farm = linkFarm(context)
@@ -120,12 +120,12 @@ object EngineRunner {
         val process = try {
             builder.start()
         } catch (e: Exception) {
-            return Result(false, null, "起動失敗: ${e.message}")
+            return Result(false, null, context.getString(R.string.engine_start_failed, e.message ?: ""))
         }
         val finished = process.waitFor(120, TimeUnit.SECONDS)
         if (!finished) {
             process.destroyForcibly()
-            return Result(false, null, "タイムアウト（120秒）。ログ:\n${tail(logFile)}")
+            return Result(false, null, context.getString(R.string.engine_timeout, tail(logFile)))
         }
         val ok = png.exists() && png.length() > 0
         Log.i(TAG, "render $url -> ok=$ok in ${SystemClock.elapsedRealtime() - started}ms")
@@ -136,6 +136,6 @@ object EngineRunner {
         val text = file.readText()
         if (text.length > maxChars) text.substring(text.length - maxChars) else text
     } catch (e: Exception) {
-        "(ログなし)"
+        ""
     }
 }

@@ -470,10 +470,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 val entry = option.value
                 AlertDialog.Builder(activity)
-                    .setTitle("ログイン情報を保存")
-                    .setMessage("${entry.origin}\nユーザー名: ${entry.username}\n\nこのログイン情報を保存しますか？")
-                    .setPositiveButton("保存") { _, _ -> result.complete(request.confirm(option)) }
-                    .setNegativeButton("キャンセル") { _, _ -> result.complete(request.dismiss()) }
+                    .setTitle(activity.getString(R.string.login_save_title))
+                    .setMessage(activity.getString(R.string.login_save_message, entry.origin, entry.username))
+                    .setPositiveButton(activity.getString(R.string.save)) { _, _ -> result.complete(request.confirm(option)) }
+                    .setNegativeButton(activity.getString(R.string.cancel)) { _, _ -> result.complete(request.dismiss()) }
                     .setOnCancelListener { result.complete(request.dismiss()) }
                     .show()
                 return result
@@ -512,13 +512,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 val labels = options.map { it.value.username }.toTypedArray()
                 AlertDialog.Builder(activity)
-                    .setTitle("保存済みのログイン情報")
+                    .setTitle(activity.getString(R.string.login_saved_title))
                     .setItems(labels) { _, which ->
                         tab.loginSettledOrigin = origin
                         tab.loginSettledUrl = tab.url
                         result.complete(request.confirm(options[which]))
                     }
-                    .setNegativeButton("キャンセル") { _, _ ->
+                    .setNegativeButton(activity.getString(R.string.cancel)) { _, _ ->
                         tab.loginSettledOrigin = origin
                         tab.loginSettledUrl = tab.url
                         result.complete(request.dismiss())
@@ -727,7 +727,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 val tab = tabs[position]
                 cellBinding.tabTitle.text =
-                    tab.title.ifEmpty { tab.url.ifEmpty { "新しいタブ" } }
+                    tab.title.ifEmpty { tab.url.ifEmpty { getString(R.string.menu_new_tab) } }
                 cellBinding.root.setBackgroundResource(
                     if (position == activeTabIndex) {
                         R.drawable.tab_card_bg_active
@@ -769,10 +769,10 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
         }
         dialog = AlertDialog.Builder(this)
-            .setTitle("タブ (${tabs.size})")
+            .setTitle(getString(R.string.tabs_title, tabs.size))
             .setView(grid)
-            .setPositiveButton("＋ 新しいタブ") { _, _ -> openNewTab(START_URL) }
-            .setNegativeButton("閉じる", null)
+            .setPositiveButton(getString(R.string.tabs_new)) { _, _ -> openNewTab(START_URL) }
+            .setNegativeButton(getString(R.string.close), null)
             .create()
         dialog.show()
         // Refresh the current tab's preview now that it is on screen.
@@ -825,7 +825,7 @@ class MainActivity : AppCompatActivity() {
         ComponentUpdater.reapplyHotUpdates(this, runtime)
         ComponentUpdater.checkAndUpdate(this, runtime, manual = false) { updated ->
             Toast.makeText(
-                this, "コンポーネントを更新しました: ${updated.joinToString()}",
+                this, getString(R.string.components_updated, updated.joinToString()),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -935,17 +935,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, MENU_NEW_TAB, 0, "新しいタブ")
-        menu.menu.add(0, MENU_QUEUE_FRONT, 1, "キューの先頭に追加")
-        menu.menu.add(0, MENU_QUEUE_END, 2, "キューの最後尾に追加")
-        menu.menu.add(0, MENU_QUEUE_OPEN, 3, "再生キューを開く")
-        menu.menu.add(0, MENU_SAVE_MUSIC, 4, "音楽として保存（オフライン）")
-        menu.menu.add(0, MENU_PLAYLISTS, 5, "プレイリストを開く")
-        menu.menu.add(0, MENU_YTDLP_UPDATE, 6, "yt-dlpを更新")
-        menu.menu.add(0, MENU_DOWNLOADS, 7, "ダウンロード")
-        menu.menu.add(0, MENU_CHECK_UPDATE, 8, "アップデートを確認")
-        menu.menu.add(0, MENU_SHARE_MARK, 9, "しおりを共有（YouTube）")
-        menu.menu.add(0, MENU_LIBWEB, 10, "LibWebで開く（試験）")
+        menu.menu.add(0, MENU_NEW_TAB, 0, getString(R.string.menu_new_tab))
+        menu.menu.add(0, MENU_QUEUE_FRONT, 1, getString(R.string.menu_queue_front))
+        menu.menu.add(0, MENU_QUEUE_END, 2, getString(R.string.menu_queue_end))
+        menu.menu.add(0, MENU_QUEUE_OPEN, 3, getString(R.string.menu_queue_open))
+        menu.menu.add(0, MENU_SAVE_MUSIC, 4, getString(R.string.menu_save_music))
+        menu.menu.add(0, MENU_PLAYLISTS, 5, getString(R.string.menu_playlists))
+        menu.menu.add(0, MENU_YTDLP_UPDATE, 6, getString(R.string.menu_ytdlp_update))
+        menu.menu.add(0, MENU_DOWNLOADS, 7, getString(R.string.menu_downloads))
+        menu.menu.add(0, MENU_CHECK_UPDATE, 8, getString(R.string.menu_check_update))
+        menu.menu.add(0, MENU_SHARE_MARK, 9, getString(R.string.menu_share_mark))
+        menu.menu.add(0, MENU_LIBWEB, 10, getString(R.string.menu_libweb))
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
@@ -955,7 +955,7 @@ class MainActivity : AppCompatActivity() {
                 MENU_SAVE_MUSIC -> saveCurrentAsMusic()
                 MENU_PLAYLISTS -> startActivity(Intent(this, PlaylistActivity::class.java))
                 MENU_YTDLP_UPDATE -> {
-                    Toast.makeText(this, "yt-dlpを更新しています…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.ytdlp_updating), Toast.LENGTH_SHORT).show()
                     MusicDownloader.updateAsync(this) { message ->
                         runOnUiThread {
                             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
@@ -971,24 +971,24 @@ class MainActivity : AppCompatActivity() {
                         )
                     } catch (e: Exception) {
                         Toast.makeText(
-                            this, "ダウンロードマネージャーを開けませんでした",
+                            this, getString(R.string.downloads_open_failed),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                 }
                 MENU_CHECK_UPDATE -> {
-                    Toast.makeText(this, "アップデートを確認しています…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.update_checking), Toast.LENGTH_SHORT).show()
                     UpdateChecker.check(this, force = true) { result ->
                         runOnUiThread {
                             when (result) {
                                 UpdateChecker.Result.UP_TO_DATE ->
                                     Toast.makeText(
-                                        this, "お使いのバージョンが最新です",
+                                        this, getString(R.string.update_latest),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 UpdateChecker.Result.FAILED ->
                                     Toast.makeText(
-                                        this, "確認できませんでした（通信エラー）",
+                                        this, getString(R.string.update_check_failed),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 UpdateChecker.Result.UPDATE_FOUND -> Unit
@@ -997,7 +997,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     ComponentUpdater.checkAndUpdate(this, runtimeFor(this), manual = true) { updated ->
                         Toast.makeText(
-                            this, "コンポーネントを更新しました: ${updated.joinToString()}",
+                            this, getString(R.string.components_updated, updated.joinToString()),
                             Toast.LENGTH_LONG
                         ).show()
                     }
@@ -1022,7 +1022,7 @@ class MainActivity : AppCompatActivity() {
     private fun openWithLibWeb() {
         val url = activeTab?.url?.takeIf { it.startsWith("http") } ?: START_URL
         Toast.makeText(
-            this, "LibWebで描画しています…（最大2分かかります）",
+            this, getString(R.string.libweb_rendering),
             Toast.LENGTH_LONG
         ).show()
         Thread {
@@ -1034,15 +1034,15 @@ class MainActivity : AppCompatActivity() {
                     image.setImageBitmap(bitmap)
                     image.adjustViewBounds = true
                     AlertDialog.Builder(this)
-                        .setTitle("LibWeb描画プレビュー")
+                        .setTitle(getString(R.string.libweb_preview_title))
                         .setView(image)
-                        .setPositiveButton("閉じる", null)
+                        .setPositiveButton(getString(R.string.close), null)
                         .show()
                 } else {
                     AlertDialog.Builder(this)
-                        .setTitle("LibWebで描画できませんでした")
-                        .setMessage(result.log.ifEmpty { "(ログなし)" })
-                        .setPositiveButton("閉じる", null)
+                        .setTitle(getString(R.string.libweb_failed_title))
+                        .setMessage(result.log.ifEmpty { getString(R.string.no_log) })
+                        .setPositiveButton(getString(R.string.close), null)
                         .show()
                 }
             }
@@ -1065,7 +1065,7 @@ class MainActivity : AppCompatActivity() {
             url.contains("music.youtube.com/watch") ||
             url.startsWith("https://youtu.be/")
         if (!isYouTube) {
-            Toast.makeText(this, "YouTubeの動画ページで使えます", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.share_mark_youtube_only), Toast.LENGTH_SHORT).show()
             return
         }
         val session = tab.session
@@ -1112,7 +1112,7 @@ class MainActivity : AppCompatActivity() {
             .setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, subject)
             .putExtra(Intent.EXTRA_TEXT, text)
-        startActivity(Intent.createChooser(intent, "しおりを共有"))
+        startActivity(Intent.createChooser(intent, getString(R.string.share_bookmark)))
     }
 
     // --- Play queue ---
@@ -1120,7 +1120,7 @@ class MainActivity : AppCompatActivity() {
     private fun addToQueue(front: Boolean) {
         val tab = activeTab ?: return
         if (!tab.url.startsWith("http")) {
-            Toast.makeText(this, "追加できるページがありません", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.queue_no_page), Toast.LENGTH_SHORT).show()
             return
         }
         val item = QueueItem(tab.url, tab.title.ifEmpty { tab.url })
@@ -1129,7 +1129,7 @@ class MainActivity : AppCompatActivity() {
         }
         Toast.makeText(
             this,
-            if (front) "キューの先頭に追加しました" else "キューの最後尾に追加しました",
+            if (front) getString(R.string.queue_added_front) else getString(R.string.queue_added_end),
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -1168,12 +1168,12 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
         }
         dialog = AlertDialog.Builder(this)
-            .setTitle("再生キュー (${playQueue.size})")
+            .setTitle(getString(R.string.queue_title, playQueue.size))
             .setView(listView)
-            .setNeutralButton("全て消去") { _, _ ->
+            .setNeutralButton(getString(R.string.queue_clear_all)) { _, _ ->
                 synchronized(playQueue) { playQueue.clear() }
             }
-            .setNegativeButton("閉じる", null)
+            .setNegativeButton(getString(R.string.close), null)
             .create()
         dialog.show()
     }
@@ -1183,12 +1183,12 @@ class MainActivity : AppCompatActivity() {
     private fun saveCurrentAsMusic() {
         val tab = activeTab ?: return
         if (!tab.url.startsWith("http")) {
-            Toast.makeText(this, "保存できるページがありません", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.save_no_page), Toast.LENGTH_SHORT).show()
             return
         }
         Toast.makeText(
             this,
-            "音楽としてダウンロード開始: ${tab.title.ifEmpty { tab.url }}",
+            getString(R.string.save_music_started, tab.title.ifEmpty { tab.url }),
             Toast.LENGTH_SHORT
         ).show()
         MusicDownloader.downloadAsync(

@@ -1,4 +1,117 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Default (English) UI strings. The app follows the system
+  language: Japanese systems get values-ja, everything else
+  gets these.
+-->
 <resources>
     <string name="app_name">LadyBird−KAI</string>
+
+    <!-- Main menu -->
+    <string name="menu_new_tab">New tab</string>
+    <string name="menu_queue_front">Add to front of queue</string>
+    <string name="menu_queue_end">Add to end of queue</string>
+    <string name="menu_queue_open">Open play queue</string>
+    <string name="menu_save_music">Save as music (offline)</string>
+    <string name="menu_playlists">Open playlists</string>
+    <string name="menu_ytdlp_update">Update yt-dlp</string>
+    <string name="menu_downloads">Downloads</string>
+    <string name="menu_check_update">Check for updates</string>
+    <string name="menu_share_mark">Share bookmark (YouTube)</string>
+    <string name="menu_libweb">Open with LibWeb (experimental)</string>
+
+    <!-- Main screen -->
+    <string name="news_button">Google News</string>
+    <string name="tabs_title">Tabs (%1$d)</string>
+    <string name="tabs_new">+ New tab</string>
+    <string name="close">Close</string>
+    <string name="ytdlp_updating">Updating yt-dlp…</string>
+    <string name="downloads_open_failed">Couldn\'t open the download manager</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_latest">You\'re on the latest version</string>
+    <string name="update_check_failed">Couldn\'t check (network error)</string>
+    <string name="components_updated">Components updated: %1$s</string>
+    <string name="share_mark_youtube_only">Open a YouTube video page to use this</string>
+    <string name="share_bookmark">Share bookmark</string>
+
+    <!-- Login dialogs -->
+    <string name="login_save_title">Save login?</string>
+    <string name="login_save_message">%1$s\nUsername: %2$s\n\nSave this login?</string>
+    <string name="login_saved_title">Saved logins</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- LibWeb preview -->
+    <string name="libweb_rendering">Rendering with LibWeb… (can take up to 2 minutes)</string>
+    <string name="libweb_preview_title">LibWeb preview</string>
+    <string name="libweb_failed_title">LibWeb couldn\'t render this page</string>
+    <string name="no_log">(no log)</string>
+    <string name="engine_not_bundled">The engine binaries aren\'t in this APK (arm64 only)</string>
+    <string name="engine_start_failed">Failed to start: %1$s</string>
+    <string name="engine_timeout">Timed out (120s). Log:\n%1$s</string>
+
+    <!-- Playlists -->
+    <string name="select_playlist_button">Select playlist</string>
+    <string name="new_playlist_button">+ New playlist</string>
+    <string name="playlist_label">Playlist: %1$s (%2$d tracks)</string>
+    <string name="downloaded_label">Downloaded (%1$d tracks)</string>
+    <string name="shuffle_on">Shuffle: ON</string>
+    <string name="shuffle_off">Shuffle: OFF</string>
+    <string name="loop_all">Loop: All</string>
+    <string name="loop_one">Loop: One</string>
+    <string name="loop_off">Loop: Off</string>
+    <string name="playing_toast">Playing: %1$s</string>
+    <string name="action_add_to_playlist">Add to playlist</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="action_remove_from_playlist">Remove from this playlist</string>
+    <string name="action_delete_file">Delete file</string>
+    <string name="no_playlists_yet">No playlists yet — create one first</string>
+    <string name="add_to_playlist_title">Add to playlist</string>
+    <string name="added_to_playlist">Added to %1$s</string>
+    <string name="downloaded_all">Downloaded (all)</string>
+    <string name="choose_playlist_title">Choose playlist</string>
+    <string name="delete_playlist">Delete a playlist</string>
+    <string name="delete_playlist_title">Delete which playlist?</string>
+    <string name="new_playlist_title">New playlist</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="create">Create</string>
+    <string name="downloading">Downloading…</string>
+    <string name="download_failed_tap">Download failed: %1$s (tap to dismiss)</string>
+    <string name="eta_seconds">about %1$d sec left</string>
+    <string name="eta_minutes">about %1$d min left</string>
+
+    <!-- Playback service -->
+    <string name="channel_media">Media playback</string>
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_stop">Stop</string>
+    <string name="action_prev">Previous</string>
+    <string name="action_next">Next</string>
+
+    <!-- Downloads -->
+    <string name="channel_downloads">Downloads</string>
+    <string name="download_complete">Download complete</string>
+    <string name="saved_toast">Saved: %1$s</string>
+    <string name="download_failed">Download failed: %1$s</string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="saved_file_missing">Saved file not found</string>
+    <string name="ytdlp_update_failed">yt-dlp update failed: %1$s</string>
+    <string name="ytdlp_updated">yt-dlp update: %1$s (version: %2$s)</string>
+    <string name="download_cannot">Couldn\'t download</string>
+    <string name="download_started">Download started: %1$s</string>
+    <string name="download_done">Download complete: %1$s</string>
+    <string name="download_failed_plain">Download failed</string>
+
+    <!-- Update notifications -->
+    <string name="channel_updates">Updates</string>
+    <string name="update_available">Update available</string>
+    <string name="update_released">LadyBird−KAI %1$s is out</string>
+    <string name="queue_no_page">No page to add</string>
+    <string name="queue_added_front">Added to the front of the queue</string>
+    <string name="queue_added_end">Added to the end of the queue</string>
+    <string name="queue_title">Play queue (%1$d)</string>
+    <string name="queue_clear_all">Clear all</string>
+    <string name="save_no_page">No page to save</string>
+    <string name="save_music_started">Downloading as music: %1$s</string>
 </resources>

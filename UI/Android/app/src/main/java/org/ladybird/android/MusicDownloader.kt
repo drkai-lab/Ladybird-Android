@@ -186,10 +186,10 @@ object MusicDownloader {
                 )
                 appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                     .edit().putLong(KEY_LAST_UPDATE, System.currentTimeMillis()).apply()
-                done("yt-dlp更新: $status (版: ${YoutubeDL.version(appContext)})")
+                done(appContext.getString(R.string.ytdlp_updated, status.toString(), YoutubeDL.version(appContext)))
             } catch (e: Exception) {
                 Log.e(TAG, "yt-dlp update failed", e)
-                done("yt-dlp更新に失敗: ${e.message}")
+                done(appContext.getString(R.string.ytdlp_update_failed, e.message ?: ""))
             }
         }
     }
@@ -216,7 +216,7 @@ object MusicDownloader {
                         val title = downloadOnce(appContext, library, url, client, id)
                         removeState(id)
                         notifyDownloaded(appContext, title)
-                        done("保存しました: $title")
+                        done(appContext.getString(R.string.saved_toast, title))
                         return@execute
                     } catch (e: Exception) {
                         Log.w(TAG, "download attempt failed (client=$client) for $url", e)
@@ -225,15 +225,15 @@ object MusicDownloader {
                         putState(DownloadState(id, label, null, null, null, null))
                     }
                 }
-                val message = lastError ?: "不明なエラー"
+                val message = lastError ?: appContext.getString(R.string.unknown_error)
                 // Keep the failure on the playlist screen until the
                 // user dismisses it — never Toast-only.
                 putState(DownloadState(id, label, null, null, null, message))
-                done("ダウンロード失敗: $message")
+                done(appContext.getString(R.string.download_failed, message))
             } catch (e: Exception) {
                 Log.e(TAG, "download failed for $url", e)
-                putState(DownloadState(id, label, null, null, null, e.message ?: "不明なエラー"))
-                done("ダウンロード失敗: ${e.message}")
+                putState(DownloadState(id, label, null, null, null, e.message ?: appContext.getString(R.string.unknown_error)))
+                done(appContext.getString(R.string.download_failed, e.message ?: ""))
             }
         }
     }
@@ -319,14 +319,14 @@ object MusicDownloader {
             finished.set(true)
         }
         if (response.exitCode != 0) {
-            val tail = response.err?.lines()?.lastOrNull { it.isNotBlank() } ?: "不明なエラー"
+            val tail = response.err?.lines()?.lastOrNull { it.isNotBlank() } ?: appContext.getString(R.string.unknown_error)
             throw IllegalStateException(tail)
         }
         val newFiles = (library.dir.listFiles()?.toList() ?: emptyList())
             .filter { it.name !in before }
         val file = newFiles.firstOrNull {
             it.extension.lowercase() in AUDIO_EXTENSIONS
-        } ?: throw IllegalStateException("保存ファイルが見つかりません")
+        } ?: throw IllegalStateException(appContext.getString(R.string.saved_file_missing))
         val infoFile = newFiles.firstOrNull { it.name.endsWith(".info.json") }
         var id = file.nameWithoutExtension
         var title = file.nameWithoutExtension
@@ -374,7 +374,7 @@ object MusicDownloader {
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID, "ダウンロード", NotificationManager.IMPORTANCE_DEFAULT
+                CHANNEL_ID, context.getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_DEFAULT
             )
         )
         val openLibrary = PendingIntent.getActivity(
@@ -385,7 +385,7 @@ object MusicDownloader {
         )
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("ダウンロードが完了しました")
+            .setContentTitle(context.getString(R.string.download_complete))
             .setContentText(title)
             .setContentIntent(openLibrary)
             .setAutoCancel(true)

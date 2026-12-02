@@ -101,7 +101,7 @@ object UpdateChecker {
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID, "アップデート", NotificationManager.IMPORTANCE_DEFAULT
+                CHANNEL_ID, context.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT
             )
         )
         val openPage = PendingIntent.getActivity(
@@ -112,8 +112,8 @@ object UpdateChecker {
         )
         val notification = Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("アップデートがあります")
-            .setContentText("LadyBird−KAI $tag が公開されました")
+            .setContentTitle(context.getString(R.string.update_available))
+            .setContentText(context.getString(R.string.update_released, tag))
             .setContentIntent(openPage)
             .setAutoCancel(true)
             .build()
