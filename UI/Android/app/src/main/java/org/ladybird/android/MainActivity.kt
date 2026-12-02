@@ -170,6 +170,16 @@ class MainActivity : AppCompatActivity() {
                 session: GeckoSession,
                 request: GeckoSession.NavigationDelegate.LoadRequest
             ): GeckoResult<AllowOrDeny>? {
+                if (request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_NEW &&
+                    (request.uri.startsWith("http://") || request.uri.startsWith("https://"))
+                ) {
+                    // window.open / target=_blank: GeckoView leaves new
+                    // windows to the app. Open a tab for it — this is
+                    // also what popup-style sign-in flows (e.g. Google
+                    // sign-in) need in order to work at all.
+                    openNewTab(request.uri)
+                    return GeckoResult.fromValue(AllowOrDeny.DENY)
+                }
                 if (request.uri.startsWith(QUEUE_SCHEME)) {
                     // The play-queue extension reports end-of-playback
                     // with this navigation: pop the queue head and play
@@ -556,7 +566,7 @@ class MainActivity : AppCompatActivity() {
         val runtime = runtimeFor(this)
         if (tabs.isEmpty()) {
             val startUrl = intent?.getStringExtra("url")
-                ?: intent?.dataString
+                ?: intent?.let { externalUrlFrom(it) }
                 ?: START_URL
             val tab = createTab(runtime)
             tabs.add(tab)
@@ -606,10 +616,41 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val url = intent.getStringExtra("url") ?: intent.dataString
+        // A link opened or shared from another app gets its own tab;
+        // the app's own intents (extra "url") reuse the active tab.
+        val external = externalUrlFrom(intent)
+        if (external != null) {
+            openNewTab(external)
+            return
+        }
+        val url = intent.getStringExtra("url")
         if (url != null) {
             activeTab?.session?.loadUri(url)
         }
+    }
+
+    /**
+     * The web link an incoming intent from another app carries, if
+     * any: a VIEW intent's data, or the first URL inside a SEND
+     * intent's shared text.
+     */
+    private fun externalUrlFrom(intent: Intent): String? {
+        when (intent.action) {
+            Intent.ACTION_VIEW -> {
+                val data = intent.dataString
+                if (data != null &&
+                    (data.startsWith("http://") || data.startsWith("https://"))
+                ) {
+                    return data
+                }
+            }
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+                val match = Regex("""https?://[^\s]+""").find(text) ?: return null
+                return match.value.trimEnd(')', ']', '}', '、', '。', '"', '\'')
+            }
+        }
+        return null
     }
 
     private fun showMenu(anchor: View) {
