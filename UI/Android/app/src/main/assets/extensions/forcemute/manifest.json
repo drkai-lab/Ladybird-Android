@@ -1,0 +1,1 @@
+{"browser_specific_settings":{"gecko":{"id":"forcemute@ladybird-android.local"}},"content_scripts":[{"all_frames":true,"js":["forcemute.js"],"matches":["*://*/*"],"run_at":"document_start"}],"description":"Keeps every web video/audio element muted at all times.","manifest_version":2,"name":"Ladybird Force Mute","version":"1.0"}

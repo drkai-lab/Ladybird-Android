@@ -73,6 +73,14 @@ class MainActivity : AppCompatActivity() {
         var url: String = ""
         var title: String = ""
         var canGoBack: Boolean = false
+
+        // Session history as reported by HistoryDelegate, plus the
+        // back-trap guard state (see goBackWithGuard).
+        var historyUrls: List<String> = emptyList()
+        var historyIndex: Int = -1
+        var guardTargetUrl: String? = null
+        var guardUntilMs: Long = 0
+        var guardRetries: Int = 0
     }
 
     /** One entry of the video play queue. */
@@ -100,6 +108,7 @@ class MainActivity : AppCompatActivity() {
         const val MENU_SAVE_MUSIC = 6
         const val MENU_PLAYLISTS = 7
         const val MENU_YTDLP_UPDATE = 8
+        const val GUARD_WINDOW_MS = 3000L
 
         val activeTab: Tab?
             get() = tabs.getOrNull(activeTabIndex)
@@ -132,7 +141,8 @@ class MainActivity : AppCompatActivity() {
                     "Antike" to "resource://android/assets/extensions/antike/",
                     "uBlock Origin" to "resource://android/assets/extensions/ublock/",
                     "Play Queue" to "resource://android/assets/extensions/playqueue/",
-                    "Ad Closer" to "resource://android/assets/extensions/adcloser/"
+                    "Ad Closer" to "resource://android/assets/extensions/adcloser/",
+                    "Force Mute" to "resource://android/assets/extensions/forcemute/"
                 )) {
                     created.webExtensionController
                         .installBuiltIn(path)
@@ -167,6 +177,29 @@ class MainActivity : AppCompatActivity() {
                     if (next != null) tab.session.loadUri(next.url)
                     return GeckoResult.fromValue(AllowOrDeny.DENY)
                 }
+                // Back-trap guard: shortly after a Back traversal, a
+                // site may try to fling the user to a different page
+                // (popstate redirect). Deny script-initiated top-level
+                // navigations to anywhere but the intended target.
+                val guardTarget = tab.guardTargetUrl
+                if (guardTarget != null &&
+                    request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT
+                ) {
+                    if (System.currentTimeMillis() > tab.guardUntilMs) {
+                        tab.guardTargetUrl = null
+                    } else if (request.hasUserGesture) {
+                        tab.guardTargetUrl = null // the user took over
+                    } else if (request.uri == guardTarget) {
+                        tab.guardTargetUrl = null // landed as intended
+                    } else if (request.isRedirect &&
+                        android.net.Uri.parse(request.uri).host ==
+                        android.net.Uri.parse(guardTarget).host
+                    ) {
+                        tab.guardTargetUrl = request.uri // the target's own redirect chain
+                    } else if (!request.isRedirect) {
+                        return GeckoResult.fromValue(AllowOrDeny.DENY)
+                    }
+                }
                 tab.url = request.uri
                 if (tab === activeTab) refreshUrlBar()
                 return null
@@ -184,6 +217,30 @@ class MainActivity : AppCompatActivity() {
             ) {
                 tab.url = url
                 if (tab === activeTab) refreshUrlBar()
+            }
+        }
+        session.historyDelegate = object : GeckoSession.HistoryDelegate {
+            override fun onHistoryStateChange(
+                session: GeckoSession,
+                history: GeckoSession.HistoryDelegate.HistoryList
+            ) {
+                tab.historyUrls = history.map { it.uri }
+                tab.historyIndex = history.currentIndex
+                // Back-trap guard, same-document case: if a site pushed
+                // a fresh entry instead of letting us land on the back
+                // target (popstate trap), step back again — bounded.
+                val target = tab.guardTargetUrl ?: return
+                if (System.currentTimeMillis() > tab.guardUntilMs) {
+                    tab.guardTargetUrl = null
+                    return
+                }
+                val currentUrl = tab.historyUrls.getOrNull(tab.historyIndex)
+                if (currentUrl == target) {
+                    tab.guardTargetUrl = null
+                } else if (tab.guardRetries < 2) {
+                    tab.guardRetries++
+                    session.goBack()
+                }
             }
         }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
@@ -217,6 +274,12 @@ class MainActivity : AppCompatActivity() {
         // therefore the audio) alive while the app is in the background
         // and mirrors play/pause/stop into a media notification.
         session.mediaSessionDelegate = object : MediaSession.Delegate {
+            override fun onActivated(session: GeckoSession, mediaSession: MediaSession) {
+                // Web media is always muted (see the Force Mute
+                // extension); enforce it at the session level too.
+                mediaSession.muteAudio(true)
+            }
+
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) {
                 MediaPlaybackService.currentGeckoSession = mediaSession
                 updateMediaService(playing = true, metadata = null)
@@ -295,6 +358,42 @@ class MainActivity : AppCompatActivity() {
 
         session.open(runtime)
         return tab
+    }
+
+    /**
+     * Back, with protection against history traps: sites that stuff
+     * the history with duplicate entries for the current URL
+     * (pushState spam) or redirect elsewhere on popstate.
+     *
+     * We compute the nearest previous entry with a different URL from
+     * the HistoryDelegate's list, traverse straight to it (skipping
+     * the duplicates), and arm a short guard window during which
+     * script-initiated navigations to anywhere else are denied (see
+     * onLoadRequest) and fresh history pushes are stepped over (see
+     * onHistoryStateChange).
+     */
+    private fun goBackWithGuard(tab: Tab) {
+        val index = tab.historyIndex
+        val urls = tab.historyUrls
+        var steps = 1
+        var target: String? = null
+        if (index > 0 && urls.isNotEmpty()) {
+            val currentUrl = urls.getOrNull(index) ?: tab.url
+            var j = index - 1
+            while (j >= 0 && urls[j] == currentUrl) j--
+            if (j >= 0) {
+                steps = index - j
+                target = urls[j]
+            }
+        }
+        if (target != null) {
+            tab.guardTargetUrl = target
+            tab.guardUntilMs = System.currentTimeMillis() + GUARD_WINDOW_MS
+            tab.guardRetries = 0
+        } else {
+            tab.guardTargetUrl = null
+        }
+        repeat(steps.coerceIn(1, 10)) { tab.session.goBack() }
     }
 
     private fun openNewTab(url: String) {
@@ -465,7 +564,7 @@ class MainActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 val tab = activeTab
                 if (tab != null && tab.canGoBack) {
-                    tab.session.goBack()
+                    goBackWithGuard(tab)
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -636,7 +735,7 @@ class MainActivity : AppCompatActivity() {
                         val tab = activeTab
                         if (tab != null) {
                             if (edge == -1 && dx > thresholdPx && dy < dx * 0.75f) {
-                                tab.session.goBack()
+                                goBackWithGuard(tab)
                             } else if (edge == 1 && dx < -thresholdPx && dy < -dx * 0.75f) {
                                 tab.session.goForward()
                             }
