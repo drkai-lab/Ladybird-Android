@@ -8,6 +8,7 @@ package org.ladybird.android
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -77,6 +78,9 @@ class MainActivity : AppCompatActivity() {
         var url: String = ""
         var title: String = ""
         var canGoBack: Boolean = false
+
+        /** Last captured page preview, shown in the tab switcher. */
+        var thumbnail: Bitmap? = null
 
         // Session history as reported by HistoryDelegate, plus the
         // back-trap guard state (see goBackWithGuard).
@@ -337,6 +341,7 @@ class MainActivity : AppCompatActivity() {
                 if (tab === activeTab) {
                     binding.progressBar.visibility = View.GONE
                     binding.swipeRefresh.isRefreshing = false
+                    if (success) captureThumbnail(tab)
                 }
             }
         }
@@ -507,8 +512,45 @@ class MainActivity : AppCompatActivity() {
 
     private fun switchToTab(index: Int) {
         if (index !in tabs.indices) return
+        if (index != activeTabIndex) activeTab?.let { captureThumbnail(it) }
         activeTabIndex = index
         attachActiveTab()
+    }
+
+    /**
+     * Snapshot the tab's page for the tab switcher. Only the tab
+     * currently on screen has a display to capture from, so this is
+     * called when a page finishes loading, when the user switches
+     * away from a tab, and when the switcher opens.
+     */
+    private fun captureThumbnail(tab: Tab, onDone: (() -> Unit)? = null) {
+        val display = try {
+            tab.session.display
+        } catch (e: Exception) {
+            null
+        }
+        if (display == null) {
+            onDone?.invoke()
+            return
+        }
+        display.capturePixels().accept(
+            { bmp ->
+                if (bmp != null && bmp.width > 0 && bmp.height > 0) {
+                    val targetWidth = 360
+                    tab.thumbnail = if (bmp.width > targetWidth) {
+                        val scale = targetWidth.toFloat() / bmp.width
+                        Bitmap.createScaledBitmap(
+                            bmp, targetWidth,
+                            (bmp.height * scale).toInt().coerceAtLeast(1), true
+                        )
+                    } else {
+                        bmp
+                    }
+                }
+                onDone?.invoke()
+            },
+            { onDone?.invoke() }
+        )
     }
 
     private fun closeTab(index: Int) {
@@ -575,13 +617,39 @@ class MainActivity : AppCompatActivity() {
                     TabCellBinding.bind(convertView)
                 }
                 val tab = tabs[position]
-                val marker = if (position == activeTabIndex) "● " else ""
-                cellBinding.tabTitle.text = marker +
+                cellBinding.tabTitle.text =
                     tab.title.ifEmpty { tab.url.ifEmpty { "新しいタブ" } }
-                cellBinding.tabUrl.text = tab.url
+                cellBinding.root.setBackgroundResource(
+                    if (position == activeTabIndex) {
+                        R.drawable.tab_card_bg_active
+                    } else {
+                        R.drawable.tab_card_bg
+                    }
+                )
+                val thumb = tab.thumbnail
+                if (thumb != null) {
+                    cellBinding.tabPreview.setImageBitmap(thumb)
+                    cellBinding.tabPreview.visibility = View.VISIBLE
+                    cellBinding.tabPlaceholder.visibility = View.GONE
+                } else {
+                    cellBinding.tabPreview.setImageBitmap(null)
+                    cellBinding.tabPreview.visibility = View.GONE
+                    cellBinding.tabPlaceholder.visibility = View.VISIBLE
+                    cellBinding.tabPlaceholder.text =
+                        (tab.title.ifEmpty { tab.url })
+                            .trimStart().firstOrNull()?.uppercase() ?: "?"
+                }
                 cellBinding.tabClose.setOnClickListener {
                     closeTab(position)
                     notifyDataSetChanged()
+                }
+                // Switch on a tap anywhere in the cell, handled here
+                // rather than only through the GridView's item click:
+                // the close Button is a focusable child, and taps on
+                // the title text were not reaching the item click.
+                cellBinding.root.setOnClickListener {
+                    switchToTab(position)
+                    dialog.dismiss()
                 }
                 return cellBinding.root
             }
@@ -598,6 +666,8 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("閉じる", null)
             .create()
         dialog.show()
+        // Refresh the current tab's preview now that it is on screen.
+        activeTab?.let { captureThumbnail(it) { adapter.notifyDataSetChanged() } }
     }
 
     // --- Activity ---
