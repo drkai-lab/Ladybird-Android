@@ -2,64 +2,112 @@
 
 The Android app is named **LadyBird−KAI**.
 
-This repository is **AppWizz Kai's fork** of Ladybird: an Android version
-of the Ladybird browser. Upstream Ladybird has no Android app; everything
-below is unique to this fork. The fork's own files are © 2026 AppWizz Kai
-under the BSD 2-Clause license (see the file headers); upstream files keep
-their original notices.
+This is AppWizz Kai's fork of Ladybird: a working Android browser built
+on the Ladybird codebase. Upstream Ladybird doesn't ship an Android app,
+so everything in this section is fork-only. Files written for the fork
+are © 2026 AppWizz Kai under the BSD 2-Clause license (see the file
+headers); upstream files keep their original notices.
 
-## このフォークだけの特徴 (features unique to this fork)
+> 日本語: 上流の Ladybird には Android アプリがありません。この
+> セクションの内容はすべてこのフォーク独自のものです。フォーク側の
+> ファイルは © 2026 AppWizz Kai (BSD 2-Clause) です。
 
-- **Androidアプリ** — GeckoView を暫定エンジンとする実働ブラウザ
-  (上流の LibWeb 自体の Android 移植も並行して進行中: 全ライブラリと
-  サービスのコンパイルが完了し、実機での実行時統合を進めている)
-- **uBlock Origin を標準搭載** — 公式署名済み版をデフォルトで有効化。
-  地域別リストの自動選択により日本の広告リストにも対処
-- **Antike を標準搭載** — YouTube 広告をミュート+16倍速+スキップする
-  自作 OSS 拡張 (チャンネル単位の支援モード付き)
-- **広告の「閉じる」「スキップ」を自動クリック** — JS/HTML で出る手動式の
-  広告閉じるボタンやスキップボタンを検出して自動で押す内蔵拡張
-- **音声は常時ミュート** — 音声広告も音声あり動画も、Webメディアは
-  常にミュート (ページ側が解除しても戻す)
-- **「戻る」トラップ防止** — 戻った直後に別ページへ飛ばすサイトや、
-  同じURLの履歴を詰め込むサイトを防ぐ (本来の遷移先まで一気に
-  戻り、直後のスクリプト遷移を拒否)
-- **無断フルスクリーン防止** — サイトがコードで勝手に全画面化する
-  機能を無効化 (Fullscreen API をページ側で無効化し、エンジン側
-  でも全画面要求を拒否)
-- **最小化必須広告の禁止** — 閉じることができず最小化しかできない
-  追従型フローティング広告などを検出して除去
-- **アップデート通知** — 新しいリリースが GitHub に公開されると
-  通知で知らせ、タップでリリースページを開く (1日1回確認、
+## What this fork adds
+
+- **A real Android browser** — GeckoView does the rendering for now,
+  while Ladybird's own engine (LibWeb) is being ported in parallel:
+  every library and service compiles for Android at this point, and
+  the work has moved on to getting it running on a real device.
+  (日本語: 暫定エンジンは GeckoView。LibWeb 自体の移植も並行中で、
+  全ライブラリとサービスのコンパイルは完了し、実機での実行時統合を
+  進めています)
+- **uBlock Origin, built in** — the official signed build, on by
+  default. It picks regional filter lists by locale, so Japanese ads
+  are covered too.
+  (日本語: 公式署名済み版を標準搭載。地域別リストの自動選択により
+  日本の広告リストにも対処します)
+- **Antike, built in** — a small extension I wrote that mutes YouTube
+  ads, plays them at 16x, and clicks the player's own Skip button.
+  Channels you want to support can be exempted.
+  (日本語: YouTube 広告をミュート+16倍速+スキップする自作 OSS 拡張。
+  チャンネル単位の支援モード付き)
+- **Ad close/skip auto-click** — a built-in extension that spots the
+  "close" and "skip" buttons ads make you press by hand, and presses
+  them for you.
+  (日本語: 手動式の広告閉じるボタンやスキップボタンを検出して
+  自動で押す内蔵拡張)
+- **Always muted** — web media never makes a sound, audio ads
+  included. If a page tries to unmute, it gets muted again.
+  (日本語: 音声広告も含め Web メディアは常時ミュート。ページ側が
+  解除しても戻します)
+- **No back-button traps** — sites that fling you somewhere else the
+  moment you go back, or stuff your history with copies of the same
+  URL, get stopped. You land where you actually meant to go.
+  (日本語: 戻った直後に別ページへ飛ばすサイトや、同じ URL の履歴を
+  詰め込むサイトを防止)
+- **No forced fullscreen** — pages can't throw you into fullscreen
+  from code. The Fullscreen API is disabled in the page, and the
+  engine refuses fullscreen requests too.
+  (日本語: サイトがコードで勝手に全画面化する機能を無効化)
+- **No minimize-only ads** — floating ads that can't be closed, only
+  minimized, are detected and removed.
+  (日本語: 閉じることができず最小化しかできない追従型フローティング
+  広告などを検出して除去)
+- **Update notifications** — when a new release lands on GitHub, you
+  get a notification; tap it to open the release page. It checks once
+  a day, and there's a manual check in the menu.
+  (日本語: 新しいリリースが公開されると通知でお知らせ。1日1回確認、
   メニューから手動確認も可能)
-- **ダウンロード** — ファイルのダウンロードは OS 標準の仕組みを
-  使用 (Downloads フォルダへ保存し、システムのダウンロード
-  マネージャーに登録・表示。自前のファイルマネージャーは作らない)
-- **アプリアイコン** — ブランドカラーのスカーレットで描いた
-  シャープなキツツキ (急降下するローポリ調、丸アイコン対応)
-- **デフォルトブラウザ / 共有** — Android のデフォルトブラウザと
-  して指定可能。他アプリからのリンク表示 (VIEW) と共有 (SEND) で
-  新しいタブに開く
-- **Google ログイン** — ポップアップ型のサインイン (window.open)
-  を新しいタブで開くよう対応し、YouTube や Keep などの Google
-  サービスにログイン可能 (Cookie はプロファイルに永続化)
-- **しおり共有 (YouTube)** — 視聴中の動画の現在時刻つきリンク
-  (youtu.be?t= 形式、YouTube 本家の「現在時刻を共有」の応用) を
-  作って共有シートから SNS 等へ送れる
-- **ID/パスワード保存** — GeckoView 公式 Autocomplete API を使用し、
-  パスワードは Android Keystore の鍵で暗号化して保存 (保存確認と
-  自動入力つき)
-- **バックグラウンド再生** — MediaSession API + フォアグラウンド
-  サービスで、アプリが裏に回っても YouTube 等の再生が続く
-- **下部URLバーUI** — 上部ボタンなし。戻る=左端から右スワイプ、
-  進む=右端から左スワイプ。更新はプル・トゥ・リフレッシュと
-  URL欄エンターのみ (どちらもキャッシュを使わない)
-- **Brave風タブ管理** — タブ数ボタンからグリッド式タブ切替
-- **再生キュー** — 動画をキューの先頭 (次に再生) / 最後尾に追加でき、
-  再生終了で自動的に次へ進む
-- **オフライン音楽** — yt-dlp (youtubedl-android 経由) で音声を保存。
-  yt-dlp 本体はアプリ更新なしに単体で更新可能。プレイリスト
-  マネージャー付きで、オフライン再生もバックグラウンド対応
+- **Downloads the boring way** — files go through the OS download
+  machinery into your Downloads folder and show up in the system
+  download manager. No home-grown file manager.
+  (日本語: OS 標準の仕組みで Downloads フォルダへ保存し、システムの
+  ダウンロードマネージャーに登録・表示)
+- **App icon** — a sharp scarlet woodpecker (the brand color), drawn
+  as a low-poly dive, with a proper round variant.
+  (日本語: ブランドカラーのスカーレットで描いた急降下するローポリ調
+  キツツキ。丸アイコン対応)
+- **Default browser and sharing** — Android will let you set it as
+  your default browser. Links from other apps (VIEW) and shared text
+  (SEND) open in a new tab.
+  (日本語: デフォルトブラウザとして指定可能。他アプリからのリンク
+  表示と共有で新しいタブに開きます)
+- **Google sign-in works** — popup sign-in flows (window.open) open
+  in a new tab instead of vanishing, so YouTube, Keep and friends can
+  sign you in. Cookies persist in the profile.
+  (日本語: ポップアップ型サインインを新しいタブで開くよう対応し、
+  YouTube や Keep などにログイン可能。Cookie は永続化)
+- **Bookmark sharing (YouTube)** — share a link stamped with the
+  video's current position (youtu.be?t=…), the same trick as
+  YouTube's own "share at current time", sent through the system
+  share sheet to whatever SNS app you like.
+  (日本語: 視聴中の動画の現在時刻つきリンクを作って、共有シート
+  から SNS 等へ送れます)
+- **Saved logins** — GeckoView's official Autocomplete API, with
+  passwords encrypted under an Android Keystore key. You get a save
+  prompt and autofill.
+  (日本語: GeckoView 公式 Autocomplete API を使用し、パスワードは
+  Android Keystore の鍵で暗号化して保存)
+- **Background playback** — a MediaSession-driven foreground service
+  keeps YouTube and friends playing with the app in the background.
+  (日本語: アプリが裏に回っても再生が続きます)
+- **Bottom-bar UI** — no top buttons. Back is a swipe in from the
+  left edge, forward from the right. Reloading is pull-to-refresh
+  (only from the top quarter of the screen) or Enter on the current
+  URL — both bypass the cache.
+  (日本語: 戻る=左端から右スワイプ、進む=右端から左スワイプ。
+  更新は画面上部 1/4 からの引き下げと URL 欄エンターのみ)
+- **Brave-style tabs** — the tab-count button opens a grid switcher.
+  (日本語: タブ数ボタンからグリッド式タブ切替)
+- **Play queue** — add a video to play next or at the end of the
+  queue; when one finishes, the next starts on its own.
+  (日本語: 動画をキューの先頭/最後尾に追加でき、再生終了で自動的に
+  次へ進みます)
+- **Offline music** — save audio with yt-dlp (via youtubedl-android);
+  yt-dlp itself updates in place, no app update needed. There's a
+  playlist manager, and offline playback runs in the background too.
+  (日本語: yt-dlp で音声を保存。yt-dlp 本体はアプリ更新なしに単体で
+  更新可能。プレイリストマネージャー付き)
 
 Downloads: see the [Releases](https://github.com/drkai-lab/Ladybird-Android/releases) page.
 
@@ -124,3 +172,4 @@ The project participation guidelines can be found in [`CONTRIBUTING.md`](CONTRIB
 ## License
 
 Ladybird is licensed under a 2-clause BSD license.
+
