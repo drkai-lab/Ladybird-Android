@@ -9,7 +9,7 @@
 // script clicks those buttons automatically.
 //
 // Safety rules (a wrong click is worse than a missed ad):
-// - YouTube is excluded entirely (Antike owns it, including its
+// - This script stays off YouTube entirely (Antike owns the player, including its
 //   per-channel support mode).
 // - Known-selector matches are clicked directly; text-based matches
 //   additionally require an ad-looking ancestor, must be small, must
