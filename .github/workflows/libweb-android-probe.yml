@@ -137,7 +137,7 @@ jobs:
           # build instead of patching upstream Rust sources.
           export RUSTFLAGS="--cap-lints=allow"
           export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
-          for target in AK LibCore LibUnicode LibCrypto LibGfx LibWeb LibWebView webcontentservice requestserverservice imagedecoderservice WebContent RequestServer ImageDecoder Hub; do
+          for target in AK LibCore LibUnicode LibCrypto LibGfx LibWeb LibWebView webcontentservice requestserverservice imagedecoderservice WebContent RequestServer ImageDecoder Hub Compositor SystemProbe AudioServer CameraServer MediaServer VideoDecoderServer WebRTCClient ProcessReaper; do
             cmake --build Build/android-probe --target "$target" -j"$(nproc)" \
               > "probe-logs/build-$(echo "$target" | tr 'A-Z' 'a-z').log" 2>&1
             echo "$target exit: $?" | tee -a probe-logs/result.txt
@@ -164,7 +164,7 @@ jobs:
           # Keep the linked executables: they are the first-light
           # candidates for running on a device/emulator.
           mkdir -p probe-logs/bin
-          cp Build/android-probe/bin/ladybird-render Build/android-probe/bin/ladybird-net Build/android-probe/bin/ladybird-image Build/android-probe/bin/ladybird-hub probe-logs/bin/ 2>/dev/null || true
+          cp Build/android-probe/bin/ladybird-* probe-logs/bin/ 2>/dev/null || true
           # Runtime resources (themes, fonts, CA certs, ...) for on-device runs.
           cp -r Build/android-probe/resources probe-logs/resources 2>/dev/null || true
           ls Build/android-probe/ >> probe-logs/env.txt 2>&1 || true
