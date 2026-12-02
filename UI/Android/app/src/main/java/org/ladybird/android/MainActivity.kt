@@ -108,6 +108,8 @@ class MainActivity : AppCompatActivity() {
         const val MENU_SAVE_MUSIC = 6
         const val MENU_PLAYLISTS = 7
         const val MENU_YTDLP_UPDATE = 8
+        const val MENU_DOWNLOADS = 9
+        const val MENU_CHECK_UPDATE = 10
         const val GUARD_WINDOW_MS = 3000L
 
         val activeTab: Tab?
@@ -214,7 +216,7 @@ class MainActivity : AppCompatActivity() {
                 session: GeckoSession,
                 url: String,
                 perms: List<GeckoSession.PermissionDelegate.ContentPermission>,
-                hasUserGesture: Boolean
+                hasUserGesture: Boolean?
             ) {
                 tab.url = url
                 if (tab === activeTab) refreshUrlBar()
@@ -266,8 +268,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
         session.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String) {
-                tab.title = title
+            override fun onTitleChange(session: GeckoSession, title: String?) {
+                tab.title = title ?: ""
+            }
+
+            override fun onExternalResponse(
+                session: GeckoSession,
+                response: org.mozilla.geckoview.WebResponse
+            ) {
+                // A response the engine cannot display (a file
+                // download): save it via the platform download
+                // plumbing (see FileDownloader).
+                FileDownloader.download(this@MainActivity, response)
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
@@ -523,6 +535,10 @@ class MainActivity : AppCompatActivity() {
         // bundled Python/yt-dlp; downloads would block on it otherwise).
         MusicDownloader.initAsync(applicationContext)
 
+        // Once a day, check GitHub for a newer release of this app;
+        // if one exists, a notification offers the release page.
+        UpdateChecker.check(this)
+
         // targetSdk 35 enforces edge-to-edge: keep content clear of the
         // status and navigation bars. The bottom padding also follows
         // the IME, so the bottom URL bar stays visible above the
@@ -605,6 +621,8 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, MENU_SAVE_MUSIC, 4, "音楽として保存（オフライン）")
         menu.menu.add(0, MENU_PLAYLISTS, 5, "プレイリストを開く")
         menu.menu.add(0, MENU_YTDLP_UPDATE, 6, "yt-dlpを更新")
+        menu.menu.add(0, MENU_DOWNLOADS, 7, "ダウンロード")
+        menu.menu.add(0, MENU_CHECK_UPDATE, 8, "アップデートを確認")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
@@ -618,6 +636,40 @@ class MainActivity : AppCompatActivity() {
                     MusicDownloader.updateAsync(this) { message ->
                         runOnUiThread {
                             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                MENU_DOWNLOADS -> {
+                    // The system's own download manager UI — no
+                    // in-app file manager to reinvent.
+                    try {
+                        startActivity(
+                            Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            this, "ダウンロードマネージャーを開けませんでした",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                MENU_CHECK_UPDATE -> {
+                    Toast.makeText(this, "アップデートを確認しています…", Toast.LENGTH_SHORT).show()
+                    UpdateChecker.check(this, force = true) { result ->
+                        runOnUiThread {
+                            when (result) {
+                                UpdateChecker.Result.UP_TO_DATE ->
+                                    Toast.makeText(
+                                        this, "お使いのバージョンが最新です",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                UpdateChecker.Result.FAILED ->
+                                    Toast.makeText(
+                                        this, "確認できませんでした（通信エラー）",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                UpdateChecker.Result.UPDATE_FOUND -> Unit
+                            }
                         }
                     }
                 }
