@@ -131,6 +131,11 @@ if (APPLE)
     set_source_files_properties(BluetoothAdvertScannerMacOS.mm MediaSessionPlatformBackendMacOS.mm NotificationBackendMacOS.mm PlatformAuthenticatorBackendMacOS.mm QuarantineMacOS.mm StringConversionsMacOS.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 elseif (LINUX)
     list(APPEND SOURCES AudioDaemonSocket.cpp BluetoothAdvertScannerLinux.cpp CameraDaemonSocket.cpp CrashReportPOSIX.cpp FidoHIDDeviceLinux.cpp PlatformAuthenticatorBackendLinux.cpp)
+elseif (ANDROID)
+    # Android has no system D-Bus, BlueZ, libusb HID or platform authenticator
+    # backend yet; the daemon socket paths and crash symbolication are POSIX
+    # and carry over, the rest is stubbed out.
+    list(APPEND SOURCES AudioDaemonSocket.cpp BluetoothAdvertScannerAndroid.cpp CameraDaemonSocket.cpp CrashReportPOSIX.cpp FidoHIDDeviceAndroid.cpp PlatformAuthenticatorBackendAndroid.cpp)
 endif()
 
 if (NOT WIN32)
