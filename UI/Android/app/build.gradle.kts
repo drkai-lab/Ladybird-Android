@@ -31,10 +31,27 @@ android {
         // Documentation/AndroidPort.md for the port status and why GeckoView
         // is used in the meantime.
         buildConfigField("boolean", "ENGINE_LINKED", "false")
+    }
 
-        // Ship only the ABIs we test: arm64 phones and the x86_64 emulator.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+    // One APK per ABI. GeckoView's native libraries are ~120MB per
+    // ABI compressed, so the old single APK carried both the phone
+    // (arm64) and emulator (x86_64) builds and weighed ~290MB —
+    // ~380MB once the LibWeb engine joined. Releases ship the
+    // "phone" flavor; "emu" exists only for the x86_64 emulator
+    // used in development testing.
+    flavorDimensions += "abi"
+    productFlavors {
+        create("phone") {
+            dimension = "abi"
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
+        create("emu") {
+            dimension = "abi"
+            ndk {
+                abiFilters += listOf("x86_64")
+            }
         }
     }
 
