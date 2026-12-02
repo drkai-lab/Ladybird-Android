@@ -142,7 +142,8 @@ class MainActivity : AppCompatActivity() {
                     "uBlock Origin" to "resource://android/assets/extensions/ublock/",
                     "Play Queue" to "resource://android/assets/extensions/playqueue/",
                     "Ad Closer" to "resource://android/assets/extensions/adcloser/",
-                    "Force Mute" to "resource://android/assets/extensions/forcemute/"
+                    "Force Mute" to "resource://android/assets/extensions/forcemute/",
+                    "No Fullscreen" to "resource://android/assets/extensions/nofullscreen/"
                 )) {
                     created.webExtensionController
                         .installBuiltIn(path)
@@ -267,6 +268,15 @@ class MainActivity : AppCompatActivity() {
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String) {
                 tab.title = title
+            }
+
+            override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
+                // Pages may not take over the screen on their own:
+                // deny every fullscreen request (the No Fullscreen
+                // extension also disables the API on the page side).
+                if (fullScreen) {
+                    session.exitFullScreen()
+                }
             }
         }
         // Background playback: GeckoView's MediaSession events drive the

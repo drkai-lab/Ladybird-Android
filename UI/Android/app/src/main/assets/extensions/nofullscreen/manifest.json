@@ -1,0 +1,1 @@
+{"browser_specific_settings":{"gecko":{"id":"nofullscreen@ladybird-android.local"}},"content_scripts":[{"all_frames":true,"js":["nofullscreen.js"],"matches":["*://*/*"],"run_at":"document_start"}],"description":"Disables the Fullscreen API so pages cannot take over the screen without permission.","manifest_version":2,"name":"Ladybird No Fullscreen","version":"1.0"}
