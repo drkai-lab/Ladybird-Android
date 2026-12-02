@@ -19,8 +19,8 @@ android {
         applicationId = "org.ladybird.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.5.5"
+        versionCode = 13
+        versionName = "0.5.6"
 
         // Interim browsing engine: GeckoView (Mozilla Gecko). The Ladybird
         // engine (LibWeb/LibJS) is not linked yet; see

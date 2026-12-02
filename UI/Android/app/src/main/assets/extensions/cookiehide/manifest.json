@@ -1,0 +1,1 @@
+{"browser_specific_settings":{"gecko":{"id":"cookiehide@ladybird-android.local"}},"content_scripts":[{"all_frames":true,"js":["cookiehide.js"],"matches":["*://*/*"],"run_at":"document_start"}],"description":"Hides cookie consent banners and dialogs. Always, everywhere.","manifest_version":2,"name":"Ladybird Cookie Hider","version":"1.0"}

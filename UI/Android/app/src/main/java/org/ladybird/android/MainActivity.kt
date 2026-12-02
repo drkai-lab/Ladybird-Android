@@ -197,7 +197,8 @@ class MainActivity : AppCompatActivity() {
                     "Play Queue" to "resource://android/assets/extensions/playqueue/",
                     "Ad Closer" to "resource://android/assets/extensions/adcloser/",
                     "Force Mute" to "resource://android/assets/extensions/forcemute/",
-                    "No Fullscreen" to "resource://android/assets/extensions/nofullscreen/"
+                    "No Fullscreen" to "resource://android/assets/extensions/nofullscreen/",
+                    "Cookie Hider" to "resource://android/assets/extensions/cookiehide/"
                 )) {
                     created.webExtensionController
                         .installBuiltIn(path)

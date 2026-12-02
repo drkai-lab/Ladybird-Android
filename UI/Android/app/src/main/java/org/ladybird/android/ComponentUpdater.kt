@@ -55,7 +55,7 @@ object ComponentUpdater {
     private const val PLAYQUEUE_ID = "playqueue@ladybird-android.local"
 
     private val EXTENSION_NAMES =
-        listOf("antike", "adcloser", "forcemute", "nofullscreen", "playqueue")
+        listOf("antike", "adcloser", "forcemute", "nofullscreen", "playqueue", "cookiehide")
 
     private data class ExtensionInfo(
         val id: String, val name: String, val version: String, val url: String

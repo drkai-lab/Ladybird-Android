@@ -33,7 +33,7 @@ jobs:
           cd UI/Android/app/src/main/assets/extensions
           python3 - << 'PY'
           import json, os, subprocess
-          names = ["antike", "adcloser", "forcemute", "nofullscreen", "playqueue"]
+          names = ["antike", "adcloser", "forcemute", "nofullscreen", "playqueue", "cookiehide"]
           out = os.environ["OUT"]
           repo = os.environ["REPO"]
           entries = []
