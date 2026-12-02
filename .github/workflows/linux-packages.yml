@@ -51,10 +51,14 @@ jobs:
     container:
       image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.11.21
       options: --ulimit core=1
+    # Container jobs default to 'sh' for run steps; the scripts below
+    # use bash features (pipefail, read -d), so opt into bash.
+    defaults:
+      run:
+        shell: bash
     env:
       CC: clang
       CXX: clang++
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       - uses: actions/checkout@v4
 
@@ -65,6 +69,16 @@ jobs:
           EVENT_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
+          # In a container job the checkout is owned by a different
+          # user than the one running the steps; without this every
+          # git call fails with 'detected dubious ownership'. The
+          # global config persists for the later steps (including the
+          # git call in the CMake install rules).
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # ${{ github.workspace }} is the path on the runner host,
+          # which does not exist inside the container; derive paths
+          # from the GITHUB_WORKSPACE environment variable instead.
+          echo "CCACHE_DIR=$GITHUB_WORKSPACE/.ccache" >> "$GITHUB_ENV"
           release_tag="${EVENT_TAG:-$INPUT_TAG}"
           # The rolling 'components' release is the Android hot-update
           # channel, not an app release; never attach packages to it.
@@ -96,7 +110,9 @@ jobs:
       - name: Cache ccache
         uses: actions/cache@v4
         with:
-          path: ${{ github.workspace }}/.ccache
+          # Relative paths resolve against the workspace inside the
+          # container (see the note in the version step).
+          path: .ccache
           key: ccache-linux-x86_64-clang-Release-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             ccache-linux-x86_64-clang-Release-
@@ -115,7 +131,7 @@ jobs:
           # Distfiles are not part of the binary cache; without this a
           # single flaky download fails the whole vcpkg install (the
           # Android probe learned this the hard way).
-          path: ${{ github.workspace }}/Build/vcpkg-release/downloads
+          path: Build/vcpkg-release/downloads
           key: vcpkg-downloads-linux-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-downloads-linux-
 
