@@ -37,7 +37,9 @@
 
   var CLOSE_TEXTS = ["×", "✕", "✖", "閉じる", "広告を閉じる", "Close", "Close ad", "CLOSE"];
   var SKIP_TEXTS = ["スキップ", "広告をスキップ", "Skip", "Skip Ad", "Skip ad", "SKIP AD"];
+  var MINIMIZE_TEXTS = ["−", "－", "最小化", "Minimize", "MINIMIZE", "Collapse", "折りたたむ"];
   var AD_CONTEXT = /ad[-_\s]?($|container|wrapper|module|banner|slot|frame|box|area|content|holder|stage|unit|view)|sponsor|banner|promo|advert/i;
+  var AD_IFRAME_SRC = /googlesyndication|doubleclick|googleadservices|amazon-adsystem|adnxs|adsrvr|taboola|outbrain|mgid|propellerads|adcash|popads/i;
 
   var clicked = new WeakSet();
 
@@ -93,8 +95,77 @@
         if (!hasAdContext(el)) continue;
         tryClick(el, isSkip ? 320 : 140, isSkip ? 100 : 140);
       }
+      scanStickyAds();
     } catch (e) {
       // A hostile page must never break the scanner loop.
+    }
+  }
+
+  // Tier 3: ban "minimize-only" and other sticky ads. Some floating
+  // ads cannot be closed at all — the only control shrinks them into
+  // a corner where they keep following the user. Those are removed
+  // outright, as are fixed/sticky containers with clear ad evidence.
+  function hideElement(el) {
+    try {
+      el.style.setProperty("display", "none", "important");
+    } catch (e) {}
+  }
+
+  function markerOf(el) {
+    return ((el.id || "") + " " + (typeof el.className === "string" ? el.className : "")).toString();
+  }
+
+  function containsAdEvidence(el) {
+    if (AD_CONTEXT.test(markerOf(el))) return true;
+    if (!el.querySelectorAll) return false;
+    var frames = el.querySelectorAll("iframe");
+    for (var i = 0; i < frames.length; i++) {
+      if (AD_IFRAME_SRC.test(frames[i].src || "")) return true;
+    }
+    return !!el.querySelector("ins.adsbygoogle, [data-ad-slot], [data-ad-client]");
+  }
+
+  function fixedAncestor(el, maxDepth) {
+    var node = el;
+    for (var depth = 0; depth < maxDepth && node; depth++) {
+      var position = window.getComputedStyle(node).position;
+      if (position === "fixed" || position === "sticky") return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  function scanStickyAds() {
+    // (a) Fixed/sticky containers carrying ad evidence.
+    var candidates = document.querySelectorAll(
+      "iframe, [id*='ad'], [class*='ad'], [id*='sponsor'], [class*='sponsor'], [id*='banner'], [class*='banner']"
+    );
+    if (candidates.length <= 400) {
+      for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        var style = window.getComputedStyle(el);
+        if (style.position !== "fixed" && style.position !== "sticky") continue;
+        var rect = el.getBoundingClientRect();
+        if (rect.width < 60 || rect.height < 40) continue;
+        if (rect.height > window.innerHeight * 0.6) continue;
+        if (containsAdEvidence(el)) hideElement(el);
+      }
+    }
+    // (b) Floating video boxes whose only control is minimize (no
+    // close): the user can never dismiss them, so they are banned.
+    var videos = document.querySelectorAll("video");
+    for (var v = 0; v < videos.length; v++) {
+      var box = fixedAncestor(videos[v], 6);
+      if (!box || !box.querySelectorAll) continue;
+      var buttons = box.querySelectorAll("button, a, [role='button']");
+      var hasMinimize = false;
+      var hasClose = false;
+      for (var b = 0; b < buttons.length; b++) {
+        var label = (buttons[b].getAttribute("aria-label") || buttons[b].title || buttons[b].textContent || "").trim();
+        if (MINIMIZE_TEXTS.indexOf(label) !== -1) hasMinimize = true;
+        if (CLOSE_TEXTS.indexOf(label) !== -1) hasClose = true;
+      }
+      if (hasMinimize && !hasClose) hideElement(box);
     }
   }
 
