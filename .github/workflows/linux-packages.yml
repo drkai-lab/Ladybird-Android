@@ -170,17 +170,19 @@ jobs:
           CCACHE_COMPILERCHECK: '%compiler% -v'
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          df -h / /github/workspace || true
+          df -h / "$GITHUB_WORKSPACE" || true
           ccache --set-config max_size=4G || true
           # -B Build overrides the preset's Build/release directory,
           # like .github/actions/build does. Only the ladybird and
           # WebDriver targets are built below (the helper processes
           # are dependencies of the ladybird target), so no test
-          # binaries are produced. LAGOM_LINK_POOL_SIZE keeps parallel
-          # links from exhausting the runner's memory.
+          # binaries are produced.
+          # (LAGOM_LINK_POOL_SIZE is deliberately not used: with Rust
+          # crates enabled, Meta/CMake/rust_crate.cmake overwrites the
+          # JOB_POOLS property that use_linker.cmake set up, and ninja
+          # then fails with "unknown pool name 'link_pool'".)
           cmake --preset Release -B Build \
             -DLADYBIRD_BASELINE_CPU_TARGET=ON \
-            -DLAGOM_LINK_POOL_SIZE=2 \
             -DCMAKE_C_COMPILER=clang \
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
