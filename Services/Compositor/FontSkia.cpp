@@ -24,6 +24,7 @@
 #include <ports/SkFontMgr_empty.h>
 #if defined(AK_OS_ANDROID)
 #    include <ports/SkFontMgr_android.h>
+#    include <ports/SkFontScanner_FreeType.h>
 #endif
 
 #if defined(USE_FONTCONFIG)
@@ -153,7 +154,7 @@ sk_sp<SkTypeface> make_skia_typeface(Gfx::Typeface const& typeface)
     // The vcpkg Skia build for Android does not ship the custom empty
     // font manager; the Android system font manager loads typefaces
     // from streams just as well.
-    static NeverDestroyed<sk_sp<SkFontMgr>> font_manager { SkFontMgr_New_Android(nullptr) };
+    static NeverDestroyed<sk_sp<SkFontMgr>> font_manager { SkFontMgr_New_Android(nullptr, SkFontScanner_Make_FreeType()) };
 #else
     static NeverDestroyed<sk_sp<SkFontMgr>> font_manager { SkFontMgr_New_Custom_Empty() };
 #endif
