@@ -39,6 +39,12 @@ class PlaylistActivity : AppCompatActivity() {
     private var currentPlaylist: String? = null
     private var viewTracks: List<MusicLibrary.Track> = emptyList()
 
+    // Shuffle / loop modes, persisted across visits and pushed to
+    // the playback service both when playback starts and when they
+    // are toggled mid-playback.
+    private var shuffleOn = false
+    private var loopMode = MediaPlaybackService.LOOP_OFF
+
     private val adapter = object : BaseAdapter() {
         override fun getCount() = viewTracks.size
         override fun getItem(position: Int) = viewTracks[position]
@@ -90,6 +96,23 @@ class PlaylistActivity : AppCompatActivity() {
         }
         binding.playlistSelectButton.setOnClickListener { showPlaylistChooser() }
         binding.playlistNewButton.setOnClickListener { showNewPlaylistDialog() }
+
+        val modePrefs = getSharedPreferences("playback_modes", MODE_PRIVATE)
+        shuffleOn = modePrefs.getBoolean("shuffle", false)
+        loopMode = modePrefs.getInt("loop", MediaPlaybackService.LOOP_OFF)
+        updateModeButtons()
+        binding.shuffleButton.setOnClickListener {
+            shuffleOn = !shuffleOn
+            modePrefs.edit().putBoolean("shuffle", shuffleOn).apply()
+            updateModeButtons()
+            pushModesToService()
+        }
+        binding.loopButton.setOnClickListener {
+            loopMode = (loopMode + 1) % 3
+            modePrefs.edit().putInt("loop", loopMode).apply()
+            updateModeButtons()
+            pushModesToService()
+        }
         reload()
         // Live download progress at the top of this screen; the
         // listener fires immediately with the current states.
@@ -183,27 +206,48 @@ class PlaylistActivity : AppCompatActivity() {
         adapter.notifyDataSetChanged()
     }
 
+    private fun updateModeButtons() {
+        binding.shuffleButton.text = if (shuffleOn) "シャッフル: ON" else "シャッフル: OFF"
+        binding.loopButton.text = when (loopMode) {
+            MediaPlaybackService.LOOP_ALL -> "ループ: 全曲"
+            MediaPlaybackService.LOOP_ONE -> "ループ: 1曲"
+            else -> "ループ: なし"
+        }
+    }
+
+    /** Mode changes apply to music that is already playing, too. */
+    private fun pushModesToService() {
+        if (!MediaPlaybackService.localPlaybackActive) return
+        val intent = Intent(this, MediaPlaybackService::class.java).apply {
+            action = MediaPlaybackService.ACTION_SET_MODES
+            putExtra(MediaPlaybackService.EXTRA_SHUFFLE, shuffleOn)
+            putExtra(MediaPlaybackService.EXTRA_LOOP, loopMode)
+        }
+        startService(intent)
+    }
+
     private fun playFrom(position: Int) {
-        val slice = viewTracks.drop(position)
-        if (slice.isEmpty()) return
+        if (viewTracks.isEmpty()) return
         val intent = Intent(this, MediaPlaybackService::class.java).apply {
             action = MediaPlaybackService.ACTION_PLAY_LOCAL
             putExtra(
                 MediaPlaybackService.EXTRA_PATHS,
-                slice.map { library.fileFor(it).absolutePath }.toTypedArray()
+                viewTracks.map { library.fileFor(it).absolutePath }.toTypedArray()
             )
             putExtra(
                 MediaPlaybackService.EXTRA_TITLES,
-                slice.map { it.title }.toTypedArray()
+                viewTracks.map { it.title }.toTypedArray()
             )
             putExtra(
                 MediaPlaybackService.EXTRA_ARTISTS,
-                slice.map { it.uploader }.toTypedArray()
+                viewTracks.map { it.uploader }.toTypedArray()
             )
-            putExtra(MediaPlaybackService.EXTRA_INDEX, 0)
+            putExtra(MediaPlaybackService.EXTRA_INDEX, position)
+            putExtra(MediaPlaybackService.EXTRA_SHUFFLE, shuffleOn)
+            putExtra(MediaPlaybackService.EXTRA_LOOP, loopMode)
         }
         ContextCompat.startForegroundService(this, intent)
-        Toast.makeText(this, "再生: ${slice.first().title}", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "再生: ${viewTracks[position].title}", Toast.LENGTH_SHORT).show()
     }
 
     private fun showTrackActions(position: Int, track: MusicLibrary.Track) {

@@ -53,6 +53,21 @@ class MediaPlaybackService : Service() {
     private var localArtists: List<String> = emptyList()
     private var localIndex = 0
 
+    // Play order for local playback: the full queue as an ordered
+    // list of track indices plus a pointer at the current track.
+    // Shuffle randomizes the order (anchored at the tapped track);
+    // the loop modes decide what happens at the end of the order
+    // (or, for one-track loop, when a track ends). "Previous" walks
+    // back through the order actually played.
+    private var shuffleOn = false
+    private var loopMode = LOOP_OFF
+    private val order = mutableListOf<Int>()
+    private var orderPos = 0
+
+    // Guards against an endless skip loop when every file in the
+    // queue is unreadable (with loop-all, next() would cycle forever).
+    private var consecutiveErrors = 0
+
     override fun onCreate() {
         super.onCreate()
         platformSession = MediaSession(this, "LadybirdMediaPlayback")
@@ -70,8 +85,15 @@ class MediaPlaybackService : Service() {
                 localArtists = intent.getStringArrayExtra(EXTRA_ARTISTS)?.toList() ?: emptyList()
                 localMode = localPaths.isNotEmpty()
                 if (localMode) {
-                    playLocal(intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(localPaths.indices))
+                    shuffleOn = intent.getBooleanExtra(EXTRA_SHUFFLE, false)
+                    loopMode = intent.getIntExtra(EXTRA_LOOP, LOOP_OFF)
+                    startQueue(intent.getIntExtra(EXTRA_INDEX, 0).coerceIn(localPaths.indices))
                 }
+            }
+            ACTION_SET_MODES -> {
+                shuffleOn = intent.getBooleanExtra(EXTRA_SHUFFLE, shuffleOn)
+                loopMode = intent.getIntExtra(EXTRA_LOOP, loopMode)
+                if (localMode) rebuildOrderTail()
             }
             ACTION_PLAY -> {
                 if (localMode) {
@@ -99,8 +121,8 @@ class MediaPlaybackService : Service() {
                     currentGeckoSession?.stop()
                 }
             }
-            ACTION_NEXT -> if (localMode) advance(1)
-            ACTION_PREVIOUS -> if (localMode) advance(-1)
+            ACTION_NEXT -> if (localMode) next(fromCompletion = false)
+            ACTION_PREVIOUS -> if (localMode) previous()
             ACTION_UPDATE -> {
                 // Web playback takes over from local playback.
                 if (localMode) stopLocal()
@@ -123,6 +145,74 @@ class MediaPlaybackService : Service() {
 
     // --- Local file playback ---
 
+    private fun startQueue(startIndex: Int) {
+        order.clear()
+        if (shuffleOn) {
+            order.add(startIndex)
+            order.addAll(localPaths.indices.filter { it != startIndex }.shuffled())
+            orderPos = 0
+        } else {
+            order.addAll(localPaths.indices)
+            orderPos = startIndex
+        }
+        playLocal(startIndex)
+    }
+
+    /** Rebuild the not-yet-played tail after a mode toggle: with
+     *  shuffle on it becomes a fresh shuffle of the unplayed tracks;
+     *  with shuffle off it is the unplayed tracks that follow the
+     *  current one in list order. */
+    private fun rebuildOrderTail() {
+        if (order.isEmpty()) return
+        val played = order.subList(0, orderPos + 1).toSet()
+        val current = order[orderPos]
+        val rest = localPaths.indices.filter { it !in played }
+        val tail = if (shuffleOn) rest.shuffled() else rest.filter { it > current }
+        while (order.size > orderPos + 1) order.removeAt(order.lastIndex)
+        order.addAll(tail)
+    }
+
+    private fun next(fromCompletion: Boolean) {
+        if (fromCompletion && loopMode == LOOP_ONE) {
+            playLocal(localIndex)
+            return
+        }
+        if (orderPos + 1 < order.size) {
+            orderPos++
+            playLocal(order[orderPos])
+            return
+        }
+        // End of the play order.
+        if (loopMode != LOOP_ALL) {
+            stopLocal()
+            stopSelf()
+            return
+        }
+        if (shuffleOn && localPaths.size > 1) {
+            val justFinished = localIndex
+            order.clear()
+            order.addAll(localPaths.indices.shuffled())
+            if (order[0] == justFinished) {
+                val swap = order[0]
+                order[0] = order[1]
+                order[1] = swap
+            }
+            orderPos = 0
+        } else {
+            orderPos = 0
+        }
+        playLocal(order[orderPos])
+    }
+
+    private fun previous() {
+        if (orderPos > 0) {
+            orderPos--
+            playLocal(order[orderPos])
+        } else {
+            playLocal(localIndex)
+        }
+    }
+
     private fun playLocal(index: Int) {
         localIndex = index
         localPlayer?.release()
@@ -130,16 +220,17 @@ class MediaPlaybackService : Service() {
         localPlayer = player
         try {
             player.setDataSource(localPaths[index])
-            player.setOnCompletionListener { advance(1, stopAtEnd = true) }
+            player.setOnCompletionListener { next(fromCompletion = true) }
             player.setOnErrorListener { _, _, _ ->
-                advance(1, stopAtEnd = true)
+                onPlayFailed()
                 true
             }
             player.prepare()
             player.start()
+            consecutiveErrors = 0
         } catch (e: Exception) {
             Log.e(TAG, "Could not play ${localPaths[index]}", e)
-            advance(1, stopAtEnd = true)
+            onPlayFailed()
             return
         }
         title = localTitles.getOrNull(index) ?: "Ladybird"
@@ -149,19 +240,23 @@ class MediaPlaybackService : Service() {
         showNotification()
     }
 
-    private fun advance(delta: Int, stopAtEnd: Boolean = false) {
-        val next = localIndex + delta
-        if (next in localPaths.indices) {
-            playLocal(next)
-        } else if (stopAtEnd) {
+    private fun onPlayFailed() {
+        consecutiveErrors++
+        if (consecutiveErrors > localPaths.size) {
+            Log.e(TAG, "Every track failed to play; stopping")
             stopLocal()
             stopSelf()
+        } else {
+            next(fromCompletion = false)
         }
     }
 
     private fun stopLocal() {
         localMode = false
         localPlaybackActive = false
+        order.clear()
+        orderPos = 0
+        consecutiveErrors = 0
         try {
             localPlayer?.stop()
         } catch (e: Exception) {
@@ -256,6 +351,7 @@ class MediaPlaybackService : Service() {
         const val ACTION_PLAY_LOCAL = "org.ladybird.android.media.PLAY_LOCAL"
         const val ACTION_NEXT = "org.ladybird.android.media.NEXT"
         const val ACTION_PREVIOUS = "org.ladybird.android.media.PREVIOUS"
+        const val ACTION_SET_MODES = "org.ladybird.android.media.SET_MODES"
         const val EXTRA_PLAYING = "playing"
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"
@@ -263,6 +359,11 @@ class MediaPlaybackService : Service() {
         const val EXTRA_TITLES = "titles"
         const val EXTRA_ARTISTS = "artists"
         const val EXTRA_INDEX = "index"
+        const val EXTRA_SHUFFLE = "shuffle"
+        const val EXTRA_LOOP = "loop"
+        const val LOOP_OFF = 0
+        const val LOOP_ALL = 1
+        const val LOOP_ONE = 2
 
         /** The GeckoView media session currently producing audio, if any. */
         @Volatile

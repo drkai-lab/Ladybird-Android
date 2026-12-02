@@ -35,6 +35,26 @@
             android:text="＋ 新規プレイリスト" />
     </LinearLayout>
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/shuffleButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="シャッフル: OFF" />
+
+        <Button
+            android:id="@+id/loopButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="ループ: なし" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/playlistCurrentLabel"
         android:layout_width="match_parent"
