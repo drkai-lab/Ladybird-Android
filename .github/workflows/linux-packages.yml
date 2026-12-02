@@ -121,7 +121,9 @@ jobs:
       - name: Cache vcpkg binary cache
         uses: actions/cache@v4
         with:
-          path: ~/.cache/vcpkg
+          # Meta/CMake/environment.cmake points VCPKG_BINARY_SOURCES
+          # at Build/caches/vcpkg-binary-cache.
+          path: Build/caches/vcpkg-binary-cache
           key: vcpkg-linux-x86_64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
           restore-keys: vcpkg-linux-x86_64-
 
@@ -134,6 +136,34 @@ jobs:
           path: Build/vcpkg-release/downloads
           key: vcpkg-downloads-linux-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-downloads-linux-
+
+      - name: Set up vcpkg at the pinned baseline
+        run: |
+          # Meta/ladybird.py normally does this before configuring
+          # (Meta/Utils/build_vcpkg.py); since this workflow invokes
+          # CMake directly, do it here: clone vcpkg into the location
+          # Meta/CMake/environment.cmake expects for the Release
+          # preset and check out the builtin-baseline from vcpkg.json.
+          BASELINE=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+          echo "vcpkg baseline: $BASELINE"
+          # The downloads cache restores into Build/vcpkg-release/
+          # before this step runs, so the directory may already exist
+          # and git clone would refuse it. Clone to a sibling and merge.
+          if [ ! -d Build/vcpkg-release/.git ]; then
+            git clone https://github.com/microsoft/vcpkg.git Build/vcpkg-clone
+            mkdir -p Build/vcpkg-release
+            cp -a Build/vcpkg-clone/. Build/vcpkg-release/
+            rm -rf Build/vcpkg-clone
+          fi
+          git -C Build/vcpkg-release checkout "$BASELINE"
+          # The bootstrap downloads the vcpkg tool from GitHub
+          # releases, a fetch that intermittently fails on the runner
+          # egress; retry like the Android probe does.
+          for attempt in 1 2 3; do
+            Build/vcpkg-release/bootstrap-vcpkg.sh -disableMetrics && break
+            echo "bootstrap attempt $attempt failed; retrying"
+            sleep 20
+          done
 
       - name: Configure
         env:
