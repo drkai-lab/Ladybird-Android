@@ -1,0 +1,330 @@
+name: Linux Packages
+
+# Builds the desktop Ladybird browser (LibWeb + Qt) from this fork in
+# Release mode and packages it for Linux:
+#   - ladybird-kai_<version>_amd64.deb          (Debian/Ubuntu)
+#   - ladybird-kai-<version>-1-x86_64.pkg.tar.zst (Arch Linux)
+#
+# The packages are uploaded as workflow artifacts. When the run is
+# tied to a GitHub release (the release trigger below, or the
+# release_tag input), they are also attached to that release, so
+# every fork release ships the Linux desktop build next to the
+# Android APK.
+#
+# The build runs in upstream's own CI container (Ubuntu 26.04,
+# clang-22, Qt 6.10+), the same image upstream's CI uses; the tag
+# matches Meta/Docker/ci/VERSION. The .deb therefore targets systems
+# with Qt 6.10+ (Ubuntu 26.04 and similar); its Depends are computed
+# from the staged binaries, not hand-written.
+#
+# Packaging follows upstream's layout: the application tree lives
+# under /opt/ladybird-kai (see LADYBIRD_PACKAGE_INSTALL_PREFIX in
+# Meta/CMake/cmake_options.cmake) and the packages only add a
+# 'ladybird-kai' command symlink, a desktop file and an icon.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Package version (default: the release tag, else a snapshot version)'
+        required: false
+        type: string
+      release_tag:
+        description: 'Existing release tag to attach the packages to (optional)'
+        required: false
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-packages
+  cancel-in-progress: false
+
+jobs:
+  build-linux:
+    name: Linux x86_64, Release, Clang — .deb + Arch package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    container:
+      image: ghcr.io/ladybirdbrowser/ladybird-ci:2026.11.21
+      options: --ulimit core=1
+    env:
+      CC: clang
+      CXX: clang++
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine the package version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          release_tag="${EVENT_TAG:-$INPUT_TAG}"
+          # The rolling 'components' release is the Android hot-update
+          # channel, not an app release; never attach packages to it.
+          if [ "$release_tag" = "components" ]; then
+            release_tag=""
+          fi
+          version="$INPUT_VERSION"
+          if [ -z "$version" ] && [ -n "$release_tag" ]; then
+            version="${release_tag#v}"
+          fi
+          if [ -z "$version" ]; then
+            version="0.0.0.git$(git rev-parse --short=10 HEAD)"
+          fi
+          # Arch pkgver must not contain '-' or ':'.
+          pkgver="$(printf '%s' "$version" | tr -- '-:' '..' | tr -cd 'A-Za-z0-9._+')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "pkgver=$pkgver" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "Building Linux packages, version $version (pkgver $pkgver), release tag '${release_tag:-none}'"
+
+      - name: Set up the Python environment
+        # Same approach as .github/actions/setup: a venv with the
+        # repository's Python requirements, used by the code generators.
+        run: |
+          python_bin=$(python3 "${GITHUB_WORKSPACE}/Meta/Utils/python_environment.py" --print-bin | tr -d '\r')
+          echo "$(dirname "${python_bin}")" >> "$GITHUB_PATH"
+          echo "pythonLocation=$(dirname "${python_bin}")" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-linux-x86_64-clang-Release-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            ccache-linux-x86_64-clang-Release-
+            ccache-linux-x86_64-clang-
+
+      - name: Cache vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg
+          key: vcpkg-linux-x86_64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: vcpkg-linux-x86_64-
+
+      - name: Cache vcpkg downloads
+        uses: actions/cache@v4
+        with:
+          # Distfiles are not part of the binary cache; without this a
+          # single flaky download fails the whole vcpkg install (the
+          # Android probe learned this the hard way).
+          path: ${{ github.workspace }}/Build/vcpkg-release/downloads
+          key: vcpkg-downloads-linux-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-downloads-linux-
+
+      - name: Configure
+        env:
+          CCACHE_COMPILERCHECK: '%compiler% -v'
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          df -h / /github/workspace || true
+          ccache --set-config max_size=4G || true
+          # -B Build overrides the preset's Build/release directory,
+          # like .github/actions/build does. Only the ladybird and
+          # WebDriver targets are built below (the helper processes
+          # are dependencies of the ladybird target), so no test
+          # binaries are produced. LAGOM_LINK_POOL_SIZE keeps parallel
+          # links from exhausting the runner's memory.
+          cmake --preset Release -B Build \
+            -DLADYBIRD_BASELINE_CPU_TARGET=ON \
+            -DLAGOM_LINK_POOL_SIZE=2 \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DPython3_EXECUTABLE="${{ env.pythonLocation }}/bin/python" \
+            "-DLADYBIRD_VERSION=${RELEASE_VERSION}"
+
+      - name: Build
+        run: cmake --build Build --target ladybird WebDriver
+
+      - name: Package (.deb and Arch)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PKGVER: ${{ steps.version.outputs.pkgver }}
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE"
+          STAGE="$SRC/pkgroot"
+          OUT="$SRC/packages"
+          rm -rf "$STAGE" "$OUT"
+          mkdir -p "$STAGE" "$OUT"
+
+          # --- Install the runtime component into the private prefix ---
+          cmake --install "$SRC/Build" --component ladybird_Runtime --strip \
+            --prefix "$STAGE/opt/ladybird-kai"
+          test -x "$STAGE/opt/ladybird-kai/bin/ladybird"
+          du -sh "$STAGE/opt/ladybird-kai"
+
+          # --- Icon: convert the fork's WebP art to PNG if possible ---
+          ICON_DIR_REL="usr/share/icons/hicolor/512x512/apps"
+          mkdir -p "$STAGE/$ICON_DIR_REL" "$STAGE/usr/bin" "$STAGE/usr/share/applications"
+          ICON_ART="$SRC/UI/Android/icon-source/ladybird-icon-diving.webp"
+          ICON_VALUE="ladybird-kai"
+          if command -v dwebp > /dev/null 2>&1 \
+            || (apt-get update -qq > /dev/null 2>&1 \
+                && apt-get install -y -qq --no-install-recommends webp > /dev/null 2>&1 \
+                && command -v dwebp > /dev/null 2>&1); then
+            dwebp -quiet -resize 512 512 "$ICON_ART" -o "$STAGE/$ICON_DIR_REL/ladybird-kai.png"
+          elif python3 -c 'import PIL' 2> /dev/null; then
+            python3 - "$ICON_ART" "$STAGE/$ICON_DIR_REL/ladybird-kai.png" <<'PYEOF'
+          import sys
+          from PIL import Image
+          img = Image.open(sys.argv[1])
+          img.thumbnail((512, 512))
+          img.save(sys.argv[2])
+          PYEOF
+          else
+            # No converter available: ship the WebP itself and point
+            # the desktop file at it by absolute path.
+            cp "$ICON_ART" "$STAGE/$ICON_DIR_REL/ladybird-kai.webp"
+            ICON_VALUE="/$ICON_DIR_REL/ladybird-kai.webp"
+          fi
+
+          # --- Desktop integration ---
+          sed -e 's|^Exec=ladybird |Exec=/opt/ladybird-kai/bin/ladybird |g' \
+              -e 's|^Name=Ladybird$|Name=Ladybird-KAI|' \
+              -e "s|^Icon=.*|Icon=$ICON_VALUE|" \
+              "$SRC/Meta/CMake/freedesktop/org.ladybird.Ladybird.desktop" \
+            > "$STAGE/usr/share/applications/org.ladybird.Ladybird.desktop"
+          ln -s /opt/ladybird-kai/bin/ladybird "$STAGE/usr/bin/ladybird-kai"
+
+          # --- Work out the system libraries the staged binaries need ---
+          LIBDIR="$STAGE/opt/ladybird-kai/lib"
+          find "$STAGE/opt/ladybird-kai" -type f -print0 \
+            | while IFS= read -r -d '' f; do
+                LD_LIBRARY_PATH="$LIBDIR" ldd "$f" 2> /dev/null || true
+              done > ldd-all.txt
+          # soname + resolved path for every library resolved outside
+          # the staging tree (libraries resolved inside it are bundled).
+          awk -v stage="$STAGE" '
+            /=>/ {
+              if ($3 == "not") { print "NOTFOUND", $1; next }
+              if (index($3, stage) != 1) print $1, $3
+            }' ldd-all.txt | sort -u > system-pairs.txt
+          if grep -q '^NOTFOUND' system-pairs.txt; then
+            echo "::warning::Libraries not resolvable in the build environment:"
+            grep '^NOTFOUND' system-pairs.txt
+          fi
+          grep -v '^NOTFOUND' system-pairs.txt > resolved-pairs.txt || true
+          cat resolved-pairs.txt
+
+          # --- Debian package ---
+          DEB_DEPS="$(awk '{print $2}' resolved-pairs.txt \
+            | while read -r lib; do
+                dpkg -S "$(readlink -f "$lib")" 2> /dev/null | head -1 | cut -d: -f1
+              done | sort -u | awk '{printf "%s%s", sep, $0; sep=", "} END {print ""}')"
+          # The Wayland platform plugin is dlopen'd, not linked, so it
+          # never shows up in ldd output; the browser needs it anyway.
+          DEB_DEPS="${DEB_DEPS:+$DEB_DEPS, }qt6-wayland"
+          case ", $DEB_DEPS," in
+            *", libc6,"*) ;;
+            *) echo "::error::Dependency scan did not find libc6; refusing to package"; exit 1 ;;
+          esac
+          echo "Debian Depends: $DEB_DEPS"
+          mkdir -p "$STAGE/DEBIAN"
+          INSTALLED_KIB="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"
+          cat > "$STAGE/DEBIAN/control" <<EOF
+          Package: ladybird-kai
+          Version: $VERSION
+          Architecture: amd64
+          Maintainer: AppWizz Kai <iamworkingwell@gmail.com>
+          Installed-Size: $INSTALLED_KIB
+          Depends: $DEB_DEPS
+          Section: web
+          Priority: optional
+          Homepage: https://github.com/drkai-lab/Ladybird-Android
+          Description: Ladybird-KAI web browser (Ladybird fork by AppWizz Kai)
+           Ladybird-KAI is a build of the Ladybird web browser - an
+           independent browser with the from-scratch LibWeb engine and a
+           Qt interface - from AppWizz Kai's fork. The application is
+           installed under /opt/ladybird-kai and provides a 'ladybird-kai'
+           command.
+          EOF
+          dpkg-deb --build --root-owner-group -Zxz "$STAGE" \
+            "$OUT/ladybird-kai_${VERSION}_amd64.deb"
+
+          # --- Arch package ---
+          ASTAGE="$SRC/archroot"
+          rm -rf "$ASTAGE"
+          cp -a "$STAGE" "$ASTAGE"
+          rm -rf "$ASTAGE/DEBIAN"
+          arch_dep_for() {
+            case "$1" in
+              libxcb-icccm.so.*) echo xcb-util-wm ;;
+              libQt6Positioning*.so.*) echo qt6-positioning ;;
+              libQt6Wayland*.so.*) echo qt6-wayland ;;
+              libQt6*.so.*) echo qt6-base ;;
+              libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*) echo glibc ;;
+              libstdc++.so.*|libgcc_s.so.*) echo gcc-libs ;;
+              libGL.so.*|libEGL.so.*|libGLESv2.so.*|libOpenGL.so.*|libGLX.so.*) echo libglvnd ;;
+              libfontconfig.so.*) echo fontconfig ;;
+              libfreetype.so.*) echo freetype2 ;;
+              libxcb*.so.*) echo libxcb ;;
+              libwayland-*.so.*) echo wayland ;;
+              libpulse*.so.*) echo libpulse ;;
+              libdrm.so.*) echo libdrm ;;
+              libX11.so.*) echo libx11 ;;
+              libxkbcommon*.so.*) echo libxkbcommon ;;
+              libz.so.*) echo zlib ;;
+              libexpat.so.*) echo expat ;;
+              *) echo "" ;;
+            esac
+          }
+          ARCH_DEPS="$(awk '{print $1}' resolved-pairs.txt \
+            | while read -r soname; do arch_dep_for "$soname"; done \
+            | grep -v '^$' | sort -u)"
+          # Same dlopen'd Wayland plugin as above.
+          ARCH_DEPS="$(printf '%s\nqt6-wayland\n' "$ARCH_DEPS" | sort -u)"
+          echo "Arch depends: $ARCH_DEPS"
+          SIZE="$(du -sb "$ASTAGE" | cut -f1)"
+          {
+            echo "# Ladybird-KAI (built by the linux-packages workflow)"
+            echo "pkgname = ladybird-kai"
+            echo "pkgver = $PKGVER-1"
+            echo "pkgdesc = Ladybird-KAI web browser (Ladybird fork by AppWizz Kai)"
+            echo "url = https://github.com/drkai-lab/Ladybird-Android"
+            echo "builddate = $(date +%s)"
+            echo "packager = AppWizz Kai <iamworkingwell@gmail.com>"
+            echo "size = $SIZE"
+            echo "arch = x86_64"
+            for dep in $ARCH_DEPS; do echo "depend = $dep"; done
+          } > "$ASTAGE/.PKGINFO"
+          (cd "$ASTAGE" && tar --sort=name --owner=0 --group=0 --numeric-owner \
+              -cf - .PKGINFO opt usr) \
+            | zstd -19 -T0 -o "$OUT/ladybird-kai-$PKGVER-1-x86_64.pkg.tar.zst"
+          ls -lh "$OUT"
+
+      - name: Verify the packages
+        run: |
+          set -euo pipefail
+          OUT="$GITHUB_WORKSPACE/packages"
+          dpkg-deb --info "$OUT"/*.deb
+          echo "--- .deb contents (first entries) ---"
+          dpkg-deb --contents "$OUT"/*.deb | head -40
+          echo "--- Arch package contents (first entries) ---"
+          tar -I zstd -tf "$OUT"/*.pkg.tar.zst | head -40
+          echo "--- .PKGINFO ---"
+          tar -I zstd -xOf "$OUT"/*.pkg.tar.zst .PKGINFO
+          ls -lh "$OUT"
+
+      - name: Upload the packages as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ladybird-kai-linux-x86_64-${{ steps.version.outputs.version }}
+          path: packages/*
+          if-no-files-found: error
+
+      - name: Attach the packages to the release
+        if: ${{ steps.version.outputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" packages/* --clobber
