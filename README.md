@@ -43,6 +43,9 @@ their original notices.
 - **Google ログイン** — ポップアップ型のサインイン (window.open)
   を新しいタブで開くよう対応し、YouTube や Keep などの Google
   サービスにログイン可能 (Cookie はプロファイルに永続化)
+- **しおり共有 (YouTube)** — 視聴中の動画の現在時刻つきリンク
+  (youtu.be?t= 形式、YouTube 本家の「現在時刻を共有」の応用) を
+  作って共有シートから SNS 等へ送れる
 - **ID/パスワード保存** — GeckoView 公式 Autocomplete API を使用し、
   パスワードは Android Keystore の鍵で暗号化して保存 (保存確認と
   自動入力つき)

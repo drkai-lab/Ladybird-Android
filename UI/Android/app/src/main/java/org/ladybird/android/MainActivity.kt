@@ -9,6 +9,8 @@ package org.ladybird.android
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -34,6 +36,8 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.MediaSession
+import org.mozilla.geckoview.WebExtension
+import org.json.JSONObject
 import java.net.URLEncoder
 import kotlin.math.abs
 
@@ -110,6 +114,7 @@ class MainActivity : AppCompatActivity() {
         const val MENU_YTDLP_UPDATE = 8
         const val MENU_DOWNLOADS = 9
         const val MENU_CHECK_UPDATE = 10
+        const val MENU_SHARE_MARK = 11
         const val GUARD_WINDOW_MS = 3000L
 
         val activeTab: Tab?
@@ -137,6 +142,43 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+        // --- Extension ports (bookmark/timestamp sharing) ---
+
+        /** Native ports from the Play Queue extension, one per session. */
+        val extensionPorts = mutableMapOf<GeckoSession, WebExtension.Port>()
+
+        /** One-shot callbacks waiting for a playback-position reply. */
+        val pendingTimestamp =
+            mutableMapOf<GeckoSession, (Double, String, String) -> Unit>()
+
+        val mainHandler = Handler(Looper.getMainLooper())
+
+        val shareMessageDelegate = object : WebExtension.MessageDelegate {
+            override fun onConnect(port: WebExtension.Port) {
+                val session = port.sender.session ?: return
+                port.delegate = object : WebExtension.PortDelegate {
+                    override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                        val json = message as? JSONObject ?: return
+                        if (json.optString("type") != "timestamp") return
+                        val callback = synchronized(pendingTimestamp) {
+                            pendingTimestamp.remove(session)
+                        } ?: return
+                        callback(
+                            json.optDouble("seconds", -1.0),
+                            json.optString("videoId"),
+                            json.optString("title")
+                        )
+                    }
+
+                    override fun onDisconnect(port: WebExtension.Port) {
+                        synchronized(extensionPorts) { extensionPorts.remove(session) }
+                        synchronized(pendingTimestamp) { pendingTimestamp.remove(session) }
+                    }
+                }
+                synchronized(extensionPorts) { extensionPorts[session] = port }
+            }
+        }
+
             if (!extensionsInstallStarted) {
                 extensionsInstallStarted = true
                 for ((name, path) in listOf(
@@ -150,7 +192,17 @@ class MainActivity : AppCompatActivity() {
                     created.webExtensionController
                         .installBuiltIn(path)
                         .accept(
-                            { ext -> Log.i(TAG, "$name extension installed: ${ext?.id}") },
+                            { ext ->
+                                Log.i(TAG, "$name extension installed: ${ext?.id}")
+                                if (name == "Play Queue" && ext != null) {
+                                    // The queue extension's content
+                                    // scripts connect a native port per
+                                    // session; that port is how the app
+                                    // asks a YouTube page for its
+                                    // playback position (bookmark share).
+                                    ext.setMessageDelegate(shareMessageDelegate, "browser")
+                                }
+                            },
                             { err -> Log.e(TAG, "$name extension install failed", err) }
                         )
                 }
@@ -664,6 +716,7 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, MENU_YTDLP_UPDATE, 6, "yt-dlpを更新")
         menu.menu.add(0, MENU_DOWNLOADS, 7, "ダウンロード")
         menu.menu.add(0, MENU_CHECK_UPDATE, 8, "アップデートを確認")
+        menu.menu.add(0, MENU_SHARE_MARK, 9, "しおりを共有（YouTube）")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
@@ -714,10 +767,77 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
+                MENU_SHARE_MARK -> shareTimestampLink()
             }
             true
         }
         menu.show()
+    }
+
+    // --- Bookmark (timestamp) sharing ---
+
+    /**
+     * YouTube's share-at-current-time, applied to this browser: ask
+     * the page (through the extension port) where the video is now,
+     * build a youtu.be?t= link, and hand it to the system share
+     * sheet so the user can send it to any SNS app. Falls back to
+     * the plain video link when the page doesn't answer in time.
+     */
+    private fun shareTimestampLink() {
+        val tab = activeTab ?: return
+        val url = tab.url
+        val isYouTube = url.contains("youtube.com/watch") ||
+            url.contains("music.youtube.com/watch") ||
+            url.startsWith("https://youtu.be/")
+        if (!isYouTube) {
+            Toast.makeText(this, "YouTubeの動画ページで使えます", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val session = tab.session
+        val port = synchronized(extensionPorts) { extensionPorts[session] }
+        if (port == null) {
+            shareText(tab.title.ifEmpty { url }, url)
+            return
+        }
+        synchronized(pendingTimestamp) {
+            pendingTimestamp[session] = { seconds, videoId, title ->
+                runOnUiThread {
+                    val link = buildTimestampLink(url, seconds, videoId)
+                    shareText(title.ifEmpty { tab.title.ifEmpty { link } }, link)
+                }
+            }
+        }
+        mainHandler.postDelayed({
+            val leftover = synchronized(pendingTimestamp) {
+                pendingTimestamp.remove(session)
+            }
+            if (leftover != null) shareText(tab.title.ifEmpty { url }, url)
+        }, 1500)
+        try {
+            port.postMessage(JSONObject().put("type", "getTimestamp"))
+        } catch (e: Exception) {
+            val leftover = synchronized(pendingTimestamp) {
+                pendingTimestamp.remove(session)
+            }
+            if (leftover != null) shareText(tab.title.ifEmpty { url }, url)
+        }
+    }
+
+    private fun buildTimestampLink(url: String, seconds: Double, videoId: String): String {
+        val id = videoId.ifEmpty {
+            Regex("""[?&]v=([A-Za-z0-9_-]{6,})""").find(url)?.groupValues?.get(1) ?: ""
+        }
+        val t = seconds.toInt()
+        if (id.isEmpty() || t <= 0) return url
+        return "https://youtu.be/$id?t=$t"
+    }
+
+    private fun shareText(subject: String, text: String) {
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, subject)
+            .putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(intent, "しおりを共有"))
     }
 
     // --- Play queue ---
