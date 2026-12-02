@@ -8,6 +8,20 @@ so everything in this section is fork-only. Files written for the fork
 are © 2026 AppWizz Kai under the BSD 2-Clause license (see the file
 headers); upstream files keep their original notices.
 
+Why it matters: every other Android browser is Chromium, Firefox, or a
+reskin of one of them. Ladybird's engine is written from scratch — not
+a fork of an existing browser — and this project is the one bringing
+it to Android. Today the app renders with GeckoView while the LibWeb
+port is finished; the destination is an Android browser that owes
+nothing to Google or Apple.
+
+> 日本語: Android のブラウザはどれも Chromium か Firefox か、その
+> 衣替えです。Ladybird のエンジンは既存ブラウザの派生ではなく
+> ゼロから書かれており、このフォークはそれを Android へ運ぶ唯一の
+> プロジェクトです。現在は LibWeb 移植の間 GeckoView で描画して
+> いますが、到達点は Google にも Apple にも依存しない Android
+> ブラウザです。
+
 > 日本語: 上流の Ladybird には Android アプリがありません。この
 > セクションの内容はすべてこのフォーク独自のものです。フォーク側の
 > ファイルは © 2026 AppWizz Kai (BSD 2-Clause) です。
