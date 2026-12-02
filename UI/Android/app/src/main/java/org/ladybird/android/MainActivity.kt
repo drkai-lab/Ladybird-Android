@@ -617,6 +617,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         val runtime = runtimeFor(this)
+        // The app itself keeps its hot-updatable components current:
+        // re-apply any cached hot update over the built-ins, then
+        // check the components manifest (throttled to once a day).
+        ComponentUpdater.reapplyHotUpdates(this, runtime)
+        ComponentUpdater.checkAndUpdate(this, runtime, manual = false) { updated ->
+            Toast.makeText(
+                this, "コンポーネントを更新しました: ${updated.joinToString()}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
         if (tabs.isEmpty()) {
             val startUrl = intent?.getStringExtra("url")
                 ?: intent?.let { externalUrlFrom(it) }
@@ -766,6 +776,12 @@ class MainActivity : AppCompatActivity() {
                                 UpdateChecker.Result.UPDATE_FOUND -> Unit
                             }
                         }
+                    }
+                    ComponentUpdater.checkAndUpdate(this, runtimeFor(this), manual = true) { updated ->
+                        Toast.makeText(
+                            this, "コンポーネントを更新しました: ${updated.joinToString()}",
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
                 MENU_SHARE_MARK -> shareTimestampLink()

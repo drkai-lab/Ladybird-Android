@@ -1,0 +1,63 @@
+name: Component Updates
+
+# Publishes the hot-update channel: each fork extension is zipped
+# into an .xpi and uploaded, with a components.json manifest, to the
+# rolling "components" release. LadyBird-KAI checks that manifest
+# and installs newer extensions in place (see ComponentUpdater.kt).
+# This is not an app release.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "UI/Android/app/src/main/assets/extensions/**"
+      - ".github/workflows/components.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-components:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package extensions and publish the components release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          export OUT="$GITHUB_WORKSPACE/components-out"
+          mkdir -p "$OUT"
+          cd UI/Android/app/src/main/assets/extensions
+          python3 - << 'PY'
+          import json, os, subprocess
+          names = ["antike", "adcloser", "forcemute", "nofullscreen", "playqueue"]
+          out = os.environ["OUT"]
+          repo = os.environ["REPO"]
+          entries = []
+          for name in names:
+              with open(f"{name}/manifest.json") as f:
+                  manifest = json.load(f)
+              version = str(manifest.get("version", "1.0"))
+              ext_id = manifest["browser_specific_settings"]["gecko"]["id"]
+              subprocess.run(["zip", "-qr", f"{out}/{name}.xpi", "."], cwd=name, check=True)
+              entries.append({
+                  "id": ext_id,
+                  "name": name,
+                  "version": version,
+                  "url": f"https://github.com/{repo}/releases/download/components/{name}.xpi",
+              })
+          doc = {"extensions": entries, "ytdlp": {"channel": "stable"}}
+          with open(f"{out}/components.json", "w") as f:
+              json.dump(doc, f, indent=2)
+          print(json.dumps(doc, indent=2))
+          PY
+          cd "$GITHUB_WORKSPACE"
+          if ! gh release view components >/dev/null 2>&1; then
+            gh release create components \
+              --title "Component updates (hot-update channel)" \
+              --notes "Rolling release that carries LadyBird-KAI's hot-updatable components (WebExtensions plus the components.json manifest). The app checks this release and updates components in place. This is not an app release."
+          fi
+          gh release upload components components-out/*.xpi components-out/components.json --clobber

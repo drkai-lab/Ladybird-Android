@@ -58,6 +58,13 @@ headers); upstream files keep their original notices.
   a day, and there's a manual check in the menu.
   (日本語: 新しいリリースが公開されると通知でお知らせ。1日1回確認、
   メニューから手動確認も可能)
+- **Hot-updatable components** — the app itself checks a components
+  manifest on GitHub once a day and updates the built-in extensions
+  and yt-dlp in place, no app update needed. The engine still ships
+  inside the app (Android won't let an app swap its own native
+  code), so engine updates arrive as app updates.
+  (日本語: 内蔵拡張と yt-dlp はアプリ自身が確認して単体で自動更新。
+  エンジンは Android の制約でアプリ同梱のためアプリ更新で届きます)
 - **Downloads the boring way** — files go through the OS download
   machinery into your Downloads folder and show up in the system
   download manager. No home-grown file manager.
