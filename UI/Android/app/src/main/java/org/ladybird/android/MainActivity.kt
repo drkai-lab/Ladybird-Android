@@ -46,6 +46,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
+import org.mozilla.geckoview.WebExtensionController
 import org.json.JSONObject
 import java.net.URLEncoder
 import kotlin.math.abs
@@ -213,6 +214,7 @@ class MainActivity : AppCompatActivity() {
             val runtimeSettings = GeckoRuntimeSettings.Builder()
                 .contentBlocking(contentBlocking)
                 .globalPrivacyControlEnabled(true)
+                .extensionsProcessEnabled(true)
                 .build()
             val created = GeckoRuntime.create(activity.applicationContext, runtimeSettings)
             runtime = created
@@ -235,9 +237,16 @@ class MainActivity : AppCompatActivity() {
 
             if (!extensionsInstallStarted) {
                 extensionsInstallStarted = true
+                created.webExtensionController.enableExtensionProcessSpawning()
                 for ((name, path) in listOf(
                     "Antike" to "resource://android/assets/extensions/antike/",
-                    "uBlock Origin" to "resource://android/assets/extensions/ublock/",
+                    // Ship uBO as its original signed .xpi, not an extracted
+                    // folder: APK asset packaging silently drops directories
+                    // whose name starts with an underscore, which removed
+                    // _locales/ and made every install fail (the manifest
+                    // declares a default_locale). Verified on the emulator:
+                    // the folder form never installed at all.
+                    "uBlock Origin" to "resource://android/assets/extensions/ublock-origin.xpi",
                     "Play Queue" to "resource://android/assets/extensions/playqueue/",
                     "Ad Closer" to "resource://android/assets/extensions/adcloser/",
                     "Force Mute" to "resource://android/assets/extensions/forcemute/",
@@ -249,6 +258,13 @@ class MainActivity : AppCompatActivity() {
                         .accept(
                             { ext ->
                                 Log.i(TAG, "$name extension installed: ${ext?.id}")
+                                if (ext != null) {
+                                    // Do not rely on the install default:
+                                    // enable every built-in explicitly, so
+                                    // uBlock Origin is guaranteed active.
+                                    created.webExtensionController
+                                        .enable(ext, WebExtensionController.EnableSource.APP)
+                                }
                                 if (name == "Play Queue" && ext != null) {
                                     // The queue extension's content
                                     // scripts connect a native port per
