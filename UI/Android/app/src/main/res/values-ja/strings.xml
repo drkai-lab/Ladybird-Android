@@ -46,6 +46,15 @@
     <string name="engine_start_failed">起動失敗: %1$s</string>
     <string name="engine_timeout">タイムアウト（120秒）。ログ:\n%1$s</string>
 
+    <!-- LibWeb live view -->
+    <string name="libweb_live_title">LibWeb（ライブ表示）</string>
+    <string name="libweb_connecting">LibWebを起動しています…</string>
+    <string name="libweb_hub_died">LibWebが終了しました</string>
+    <string name="libweb_page_crashed">このページはLibWebでクラッシュしました</string>
+    <string name="libweb_back">戻る</string>
+    <string name="libweb_forward">進む</string>
+    <string name="libweb_reload">再読み込み</string>
+
     <!-- Playlists -->
     <string name="select_playlist_button">プレイリスト選択</string>
     <string name="new_playlist_button">＋ 新規プレイリスト</string>

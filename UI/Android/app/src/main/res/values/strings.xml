@@ -50,6 +50,15 @@
     <string name="engine_start_failed">Failed to start: %1$s</string>
     <string name="engine_timeout">Timed out (120s). Log:\n%1$s</string>
 
+    <!-- LibWeb live view -->
+    <string name="libweb_live_title">LibWeb (live)</string>
+    <string name="libweb_connecting">Starting LibWeb…</string>
+    <string name="libweb_hub_died">LibWeb stopped</string>
+    <string name="libweb_page_crashed">This page crashed in LibWeb</string>
+    <string name="libweb_back">Back</string>
+    <string name="libweb_forward">Forward</string>
+    <string name="libweb_reload">Reload</string>
+
     <!-- Playlists -->
     <string name="select_playlist_button">Select playlist</string>
     <string name="new_playlist_button">+ New playlist</string>

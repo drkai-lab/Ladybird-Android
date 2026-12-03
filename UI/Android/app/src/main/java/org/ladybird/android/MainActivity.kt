@@ -1010,7 +1010,22 @@ class MainActivity : AppCompatActivity() {
         menu.show()
     }
 
-    // --- LibWeb engine (stage 1: headless render preview) ---
+    // --- LibWeb engine (stage 2: live view; stage 1 preview as fallback) ---
+
+    /**
+     * Open the current page with the bundled Ladybird engine (LibWeb)
+     * instead of GeckoView. When the live-view host is bundled, that
+     * is the live screen; on builds without it, this falls back to
+     * the stage-1 headless screenshot preview.
+     */
+    private fun openWithLibWeb() {
+        val url = activeTab?.url?.takeIf { it.startsWith("http") } ?: START_URL
+        if (LibWebHost.isBundled(this)) {
+            startActivity(LibWebViewActivity.intent(this, url))
+        } else {
+            openWithLibWebScreenshot(url)
+        }
+    }
 
     /**
      * Render the current page with the bundled Ladybird engine
@@ -1019,8 +1034,7 @@ class MainActivity : AppCompatActivity() {
      * to prove the engine runs inside the app while the live
      * presentation is built.
      */
-    private fun openWithLibWeb() {
-        val url = activeTab?.url?.takeIf { it.startsWith("http") } ?: START_URL
+    private fun openWithLibWebScreenshot(url: String) {
         Toast.makeText(
             this, getString(R.string.libweb_rendering),
             Toast.LENGTH_LONG

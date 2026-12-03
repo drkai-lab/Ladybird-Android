@@ -43,6 +43,12 @@
             android:name=".PlaylistActivity"
             android:exported="false"
             android:label="プレイリスト" />
+        <activity
+            android:name=".LibWebViewActivity"
+            android:exported="false"
+            android:label="@string/libweb_live_title"
+            android:configChanges="keyboardHidden|orientation|screenLayout|screenSize"
+            android:windowSoftInputMode="adjustResize" />
         <service
             android:name=".MediaPlaybackService"
             android:exported="false"

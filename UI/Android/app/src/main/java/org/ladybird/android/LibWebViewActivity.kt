@@ -1,0 +1,242 @@
+/*
+ * Copyright (c) 2026 AppWizz Kai
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+
+package org.ladybird.android
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Bundle
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+
+/**
+ * The live LibWeb screen (stage 2, milestone 2a): a full-screen view of
+ * a page rendered by the real Ladybird engine, driven through
+ * [LibWebHost]. Deliberately minimal — a small bar with back, forward,
+ * reload and the page title above the page itself. There is no address
+ * bar yet; the page shown is the one the user opened from the main
+ * screen, and links and taps work inside it.
+ *
+ * Input follows the stage-2 design: taps become touch events, drags
+ * become wheel scrolls, two-finger pinches become pinch events.
+ */
+class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
+
+    companion object {
+        const val EXTRA_URL = "org.ladybird.android.extra.URL"
+
+        fun intent(context: android.content.Context, url: String): Intent =
+            Intent(context, LibWebViewActivity::class.java).putExtra(EXTRA_URL, url)
+    }
+
+    private lateinit var host: LibWebHost
+    private lateinit var imageView: ImageView
+    private lateinit var titleView: TextView
+    private lateinit var backButton: Button
+    private lateinit var forwardButton: Button
+
+    private var canGoBack = false
+    private var shownBitmap: Bitmap? = null
+    private var started = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        backButton = Button(this).apply {
+            text = getString(R.string.libweb_back)
+            setOnClickListener { host.goBack() }
+        }
+        forwardButton = Button(this).apply {
+            text = getString(R.string.libweb_forward)
+            setOnClickListener { host.goForward() }
+        }
+        val reloadButton = Button(this).apply {
+            text = getString(R.string.libweb_reload)
+            setOnClickListener { host.reload() }
+        }
+        titleView = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            text = getString(R.string.libweb_connecting)
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(backButton)
+            addView(forwardButton)
+            addView(reloadButton)
+            addView(titleView)
+        }
+
+        imageView = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            scaleType = ImageView.ScaleType.FIT_XY
+            setBackgroundColor(android.graphics.Color.BLACK)
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar)
+            addView(imageView)
+        }
+        setContentView(root)
+        installGestures()
+
+        host = LibWebHost(this, this)
+        val url = intent.getStringExtra(EXTRA_URL) ?: "https://duckduckgo.com/"
+        val metrics = resources.displayMetrics
+        host.start(url, metrics.widthPixels, metrics.heightPixels, metrics.density)
+        started = true
+
+        imageView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (imageView.width > 0 && imageView.height > 0) {
+                host.resize(imageView.width, imageView.height, resources.displayMetrics.density)
+            }
+        }
+    }
+
+    private fun installGestures() {
+        val scaleDetector = ScaleGestureDetector(
+            this,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    host.pinch(
+                        detector.focusX.toInt(), detector.focusY.toInt(),
+                        detector.scaleFactor.toDouble(), continues = true
+                    )
+                    return true
+                }
+
+                override fun onScaleEnd(detector: ScaleGestureDetector) {
+                    host.pinch(
+                        detector.focusX.toInt(), detector.focusY.toInt(),
+                        1.0, continues = false
+                    )
+                }
+            }
+        )
+        val gestureDetector = GestureDetector(
+            this,
+            object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent): Boolean = true
+
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    host.touch("down", e.x.toInt(), e.y.toInt())
+                    host.touch("up", e.x.toInt(), e.y.toInt())
+                    return true
+                }
+
+                override fun onLongPress(e: MotionEvent) {
+                    host.touch("down", e.x.toInt(), e.y.toInt())
+                    host.touch("up", e.x.toInt(), e.y.toInt())
+                }
+
+                override fun onScroll(
+                    e1: MotionEvent?,
+                    e2: MotionEvent,
+                    distanceX: Float,
+                    distanceY: Float
+                ): Boolean {
+                    // GestureDetector's distances follow the finger; as
+                    // wheel deltas they scroll the page the same way.
+                    host.scroll(
+                        e2.x.toInt(), e2.y.toInt(),
+                        distanceX.toDouble(), distanceY.toDouble()
+                    )
+                    return true
+                }
+            }
+        )
+        imageView.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            gestureDetector.onTouchEvent(event)
+            true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (started) host.setVisible(true)
+    }
+
+    override fun onPause() {
+        if (started) host.setVisible(false)
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (started) host.close()
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (canGoBack) {
+            host.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    // --- LibWebHost.Listener (main thread) ------------------------------
+
+    override fun onFrame(slot: Int) {
+        val bitmap = host.readFrameBitmap(slot) ?: return
+        if (bitmap !== shownBitmap) {
+            shownBitmap = bitmap
+            imageView.setImageBitmap(bitmap)
+        } else {
+            imageView.invalidate()
+        }
+    }
+
+    override fun onState(
+        url: String,
+        title: String,
+        loading: Boolean,
+        canGoBack: Boolean,
+        canGoForward: Boolean
+    ) {
+        this.canGoBack = canGoBack
+        backButton.isEnabled = canGoBack
+        forwardButton.isEnabled = canGoForward
+        titleView.text = title.ifEmpty { url }
+    }
+
+    override fun onNewView(viewId: Long) {
+        // The host made the new view the active one; its state and frames
+        // follow on the same channel, so there is nothing to switch here.
+    }
+
+    override fun onOpenNewTab(url: String) {
+        // This screen has one view; a page that asks for a new tab gets
+        // the closest thing: the URL opens here.
+        if (url.isNotEmpty()) host.load(url)
+    }
+
+    override fun onPageCrashed() {
+        Toast.makeText(this, getString(R.string.libweb_page_crashed), Toast.LENGTH_LONG).show()
+    }
+
+    override fun onViewClosed(viewId: Long) {
+        finish()
+    }
+
+    override fun onHubDied() {
+        Toast.makeText(this, getString(R.string.libweb_hub_died), Toast.LENGTH_LONG).show()
+        finish()
+    }
+}

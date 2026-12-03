@@ -58,7 +58,7 @@ object EngineRunner {
         File(context.applicationInfo.nativeLibraryDir, "libladybird-hub.so").exists()
 
     /** Directory holding plain-name symlinks to the engine binaries. */
-    private fun linkFarm(context: Context): File {
+    internal fun linkFarm(context: Context): File {
         val nativeDir = File(context.applicationInfo.nativeLibraryDir)
         val farm = File(context.filesDir, "engine-bin").apply { mkdirs() }
         for (name in SERVICES) {
@@ -75,7 +75,7 @@ object EngineRunner {
         return farm
     }
 
-    private fun ensureCaBundle(context: Context, dir: File): File {
+    internal fun ensureCaBundle(context: Context, dir: File): File {
         val ca = File(dir, "cacert.pem")
         if (!ca.exists()) {
             context.assets.open("cacert.pem").use { input ->
