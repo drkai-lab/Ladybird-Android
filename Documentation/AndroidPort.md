@@ -194,3 +194,47 @@ above (plus `SSL_CERT_FILE` for the bundled CA), and host the view
 through the JNI bridge (`UI/Android/app/src/main/cpp/ladybird_jni.cpp`,
 currently a stub) backed by LibWebView, presenting compositor frames
 on a `SurfaceView`.
+
+## Stage 1 shipped: in-app headless preview (2026-12-03)
+
+Step 6 landed in app v0.5.17–v0.5.20:
+
+- The engine binaries ship in the APK (`jniLibs/arm64-v8a/libladybird-*.so`,
+  fetched at build time from the `engine-arm64-v1` release asset) and run
+  from `nativeLibraryDir`. The app is split into `phone` (arm64-v8a) and
+  `emu` (x86_64) ABI flavors so phones do not carry the emulator's
+  GeckoView.
+- Helper processes are found through a small Android case in
+  `LibWebCommon`'s `get_paths_for_helper_process`, which also tries
+  `<app path>/lib<name>.so`; `EngineRunner` additionally builds a
+  plain-name symlink farm so name-based lookups keep working.
+- The app spawns `ladybird-hub --headless --screenshot-path ...` with
+  `HOME`/`XDG_*`/`TMPDIR` under the app files directory and
+  `SSL_CERT_FILE` pointing at a CA bundle shipped in assets, and shows
+  the resulting PNG (menu: "Open with LibWeb (experimental)").
+- Verified on a Pixel 10a (2026-12-03, v0.5.20): the preview rendered
+  YouTube's mobile page layout in-app. Caveats: the screenshot is a
+  still frame (6 s delay), images may not have arrived yet, and one
+  heavier page tripped the Rust zone allocator's address-space
+  reservation (`AK/Rust/src/region.rs`: "mapping address space for a
+  column failed") — the app process context appears to matter, the
+  failure is page-dependent, and it is not yet root-caused. The failure
+  dialog now includes the app's `/proc/self/limits` address-space line.
+
+## Stage 2 plan: live view
+
+The hub's UI side is `Services/Hub/View` (a `WebView::ViewImplementation`)
+which receives presented frames from the service processes
+(`did_accept_presented_backing_store`, `did_present_frame_in_remote_layer`)
+over the HubServer IPC. Stage 2 therefore needs a native UI host:
+
+1. A `libladybird-ui.so` executable that plays the UI-process role:
+   creates a Hub view at the view size, and exports each presented
+   backing store to the app (shared memory the Kotlin side maps into a
+   `Bitmap` shown in an `ImageView`).
+2. Input: forward taps/scrolls/keys from the Kotlin view to the UI host.
+   The hub also speaks WebDriver and exposes a DevTools port, which is
+   the fallback control channel for navigation and synthetic input
+   while the direct IPC input path is built.
+3. Replace the `GeckoView` in the main screen with this view once it is
+   usable; keep GeckoView reachable from the menu until then.
