@@ -1,4 +1,8 @@
 add_subdirectory(AudioServer)
+if (ANDROID)
+    # The Android app's host process (the Hub's UI on Android) only exists there.
+    add_subdirectory(AndroidHost)
+endif()
 add_subdirectory(CameraServer)
 add_subdirectory(Compositor)
 add_subdirectory(Hub)
