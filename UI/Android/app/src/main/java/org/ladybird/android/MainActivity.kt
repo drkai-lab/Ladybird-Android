@@ -39,8 +39,10 @@ import org.ladybird.android.databinding.QueueCellBinding
 import org.ladybird.android.databinding.TabCellBinding
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.Autocomplete
+import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.MediaSession
 import org.mozilla.geckoview.WebExtension
@@ -193,7 +195,26 @@ class MainActivity : AppCompatActivity() {
         fun runtimeFor(activity: MainActivity): GeckoRuntime {
             val existing = runtime
             if (existing != null) return existing
-            val created = GeckoRuntime.create(activity.applicationContext)
+            // Ad blocking layer 1 (engine level): GeckoView's own content
+            // blocking at its strictest, on top of uBlock Origin. The
+            // STRICT anti-tracking set includes the AD category from
+            // Mozilla's blocklists, in normal as well as private browsing;
+            // ETP strict adds tracker cookie protections. Cookie behavior
+            // itself stays at the default so saved logins keep working.
+            val contentBlocking = ContentBlocking.Settings.Builder()
+                .antiTracking(ContentBlocking.AntiTracking.STRICT)
+                .enhancedTrackingProtectionLevel(ContentBlocking.EtpLevel.STRICT)
+                .strictSocialTrackingProtection(true)
+                .cookieBannerHandlingMode(ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT)
+                .cookieBannerHandlingModePrivateBrowsing(ContentBlocking.CookieBannerMode.COOKIE_BANNER_MODE_REJECT)
+                .queryParameterStrippingEnabled(true)
+                .queryParameterStrippingPrivateBrowsingEnabled(true)
+                .build()
+            val runtimeSettings = GeckoRuntimeSettings.Builder()
+                .contentBlocking(contentBlocking)
+                .globalPrivacyControlEnabled(true)
+                .build()
+            val created = GeckoRuntime.create(activity.applicationContext, runtimeSettings)
             runtime = created
 
             val store = LoginStore(activity.applicationContext)
