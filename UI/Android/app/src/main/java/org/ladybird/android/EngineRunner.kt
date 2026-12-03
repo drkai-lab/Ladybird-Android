@@ -40,6 +40,20 @@ object EngineRunner {
 
     data class Result(val ok: Boolean, val png: File?, val log: String)
 
+    // The engine processes are children of this app process, so they inherit
+    // its resource limits. When a render fails, the address-space limit is the
+    // first thing to check: the JS heap wants to reserve a very large cage.
+    private fun appLimits(): String {
+        return try {
+            File("/proc/self/limits").readLines()
+                .filter { it.startsWith("Max address space") || it.startsWith("Max open files") }
+                .joinToString("\n")
+                .ifEmpty { "(no limit lines)" }
+        } catch (e: Exception) {
+            "(limits unreadable: ${e.message})"
+        }
+    }
+
     fun isBundled(context: Context): Boolean =
         File(context.applicationInfo.nativeLibraryDir, "libladybird-hub.so").exists()
 
@@ -115,6 +129,7 @@ object EngineRunner {
         env["TMPDIR"] = tmp.absolutePath
         env["SSL_CERT_FILE"] = ca.absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
+        env["RUST_BACKTRACE"] = "1"
 
         val started = SystemClock.elapsedRealtime()
         val process = try {
@@ -129,7 +144,8 @@ object EngineRunner {
         }
         val ok = png.exists() && png.length() > 0
         Log.i(TAG, "render $url -> ok=$ok in ${SystemClock.elapsedRealtime() - started}ms")
-        return Result(ok, if (ok) png else null, tail(logFile))
+        val log = if (ok) tail(logFile) else tail(logFile) + "\n--- app limits ---\n" + appLimits()
+        return Result(ok, if (ok) png else null, log)
     }
 
     private fun tail(file: File, maxChars: Int = 1500): String = try {
