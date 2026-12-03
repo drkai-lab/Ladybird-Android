@@ -84,13 +84,13 @@ void ViewHost::send_event(JsonObject const& event)
 void ViewHost::send_state_event()
 {
     JsonObject event;
-    event.set("event", "state");
-    event.set("view", static_cast<i64>(m_view_id));
-    event.set("url", m_state.url.serialize());
-    event.set("title", m_state.title.to_well_formed_utf8());
-    event.set("loading", m_state.is_loading);
-    event.set("back", m_state.can_navigate_back);
-    event.set("forward", m_state.can_navigate_forward);
+    event.set("event"sv, "state"sv);
+    event.set("view"sv, static_cast<i64>(m_view_id));
+    event.set("url"sv, m_state.url.serialize());
+    event.set("title"sv, m_state.title.to_well_formed_utf8());
+    event.set("loading"sv, m_state.is_loading);
+    event.set("back"sv, m_state.can_navigate_back);
+    event.set("forward"sv, m_state.can_navigate_forward);
     send_event(event);
 }
 
@@ -103,16 +103,16 @@ void ViewHost::set_state(Hub::ViewState state)
 void ViewHost::did_crash()
 {
     JsonObject event;
-    event.set("event", "crashed");
-    event.set("view", static_cast<i64>(m_view_id));
+    event.set("event"sv, "crashed"sv);
+    event.set("view"sv, static_cast<i64>(m_view_id));
     send_event(event);
 }
 
 void ViewHost::did_close_from_hub()
 {
     JsonObject event;
-    event.set("event", "view_closed");
-    event.set("view", static_cast<i64>(m_view_id));
+    event.set("event"sv, "view_closed"sv);
+    event.set("view"sv, static_cast<i64>(m_view_id));
     send_event(event);
 }
 

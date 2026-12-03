@@ -10,6 +10,7 @@
 #include <AK/Function.h>
 #include <AK/JsonObject.h>
 #include <AK/NonnullOwnPtr.h>
+#include <AK/kmalloc.h>
 #include <LibCore/Socket.h>
 
 namespace AndroidHost {
@@ -23,6 +24,8 @@ namespace AndroidHost {
 // on request, one descriptor with one message.
 class ControlChannel {
 public:
+    AK_ALLOC_WITH_KMALLOC;
+
     // The name is the app's abstract-namespace socket name, without the
     // leading NUL that marks the abstract namespace on the wire.
     static ErrorOr<NonnullOwnPtr<ControlChannel>> connect_to_app(StringView name);

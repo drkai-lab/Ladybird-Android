@@ -62,11 +62,11 @@ ErrorOr<void> FrameBridge::recreate_slots(Gfx::IntSize size)
     // The app mmaps this descriptor and reads the slots out of it. It is
     // sent again whenever the geometry changes and the buffer is recreated.
     JsonObject frames;
-    frames.set("event", "frames");
-    frames.set("slots", slot_count);
-    frames.set("w", size.width());
-    frames.set("h", size.height());
-    frames.set("stride", static_cast<i64>(stride));
+    frames.set("event"sv, "frames"sv);
+    frames.set("slots"sv, slot_count);
+    frames.set("w"sv, size.width());
+    frames.set("h"sv, size.height());
+    frames.set("stride"sv, static_cast<i64>(stride));
     m_channel.send_message_with_fd(frames, m_fd);
     return {};
 }
@@ -98,12 +98,12 @@ void FrameBridge::publish_frame(Gfx::Bitmap const& bitmap, Gfx::IntSize size, do
         memcpy(slot + static_cast<size_t>(y) * stride, bitmap.scanline_u8(y), static_cast<size_t>(width) * sizeof(u32));
 
     JsonObject frame;
-    frame.set("event", "frame");
-    frame.set("seq", static_cast<i64>(m_next_sequence++));
-    frame.set("slot", m_next_slot);
-    frame.set("w", size.width());
-    frame.set("h", size.height());
-    frame.set("dpr", device_pixel_ratio);
+    frame.set("event"sv, "frame"sv);
+    frame.set("seq"sv, static_cast<i64>(m_next_sequence++));
+    frame.set("slot"sv, m_next_slot);
+    frame.set("w"sv, size.width());
+    frame.set("h"sv, size.height());
+    frame.set("dpr"sv, device_pixel_ratio);
     m_channel.send_message(frame);
 
     m_next_slot = (m_next_slot + 1) % slot_count;

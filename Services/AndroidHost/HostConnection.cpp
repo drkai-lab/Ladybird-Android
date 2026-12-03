@@ -45,7 +45,7 @@ void HostConnection::crash_reports_changed()
 {
 }
 
-void HostConnection::request_finished(u64, bool, Optional<u32> response_code, Vector<HTTP::Header> response_headers, ByteString)
+void HostConnection::request_finished(u64, bool, Optional<u32>, Vector<HTTP::Header>, ByteString)
 {
 }
 
@@ -66,7 +66,7 @@ void HostConnection::app_open_new_window(Vector<URL::URL> urls)
     }
 }
 
-void HostConnection::view_selected_text(u64, u64, Optional<ByteString> text)
+void HostConnection::view_selected_text(u64, u64, Optional<ByteString>)
 {
 }
 
@@ -74,7 +74,7 @@ void HostConnection::view_close_preflight_finished(u64, u64, bool)
 {
 }
 
-void HostConnection::view_page_dumps(u64, u64, Optional<String> dumps)
+void HostConnection::view_page_dumps(u64, u64, Optional<String>)
 {
 }
 
@@ -109,7 +109,7 @@ void HostConnection::notification_close(u64)
 {
 }
 
-void HostConnection::media_session_update(Optional<Web::MediaSession::MediaSessionState> state)
+void HostConnection::media_session_update(Optional<Web::MediaSession::MediaSessionState>)
 {
 }
 
@@ -137,7 +137,7 @@ void HostConnection::translator_detect_language(u64, Web::TranslationLanguageSam
 {
 }
 
-void HostConnection::translator_target_languages(u64, String, Vector<String> candidates)
+void HostConnection::translator_target_languages(u64, String, Vector<String>)
 {
 }
 
@@ -338,7 +338,7 @@ void HostConnection::app_display_openssl_mismatch(String, String)
 {
 }
 
-void HostConnection::app_display_update_check_result(WebView::UpdateCheckResult::Kind, Optional<String> version, WebView::InstallMethod, WebView::UpdateCheckTrigger)
+void HostConnection::app_display_update_check_result(WebView::UpdateCheckResult::Kind, Optional<String>, WebView::InstallMethod, WebView::UpdateCheckTrigger)
 {
 }
 
@@ -387,7 +387,7 @@ void HostConnection::view_session_history_changed(u64, WebView::SessionHistorySn
 {
 }
 
-void HostConnection::view_visited_page(u64, URL::URL, Optional<String> title, WebView::HistoryVisitTransition)
+void HostConnection::view_visited_page(u64, URL::URL, Optional<String>, WebView::HistoryVisitTransition)
 {
 }
 
@@ -395,11 +395,11 @@ void HostConnection::view_visited_page_title_change(u64, URL::URL, String)
 {
 }
 
-void HostConnection::view_did_make_link_to_highlight(u64, Optional<URL::URL> url)
+void HostConnection::view_did_make_link_to_highlight(u64, Optional<URL::URL>)
 {
 }
 
-void HostConnection::view_favicon_change(u64, Optional<Gfx::ShareableBitmap> favicon)
+void HostConnection::view_favicon_change(u64, Optional<Gfx::ShareableBitmap>)
 {
 }
 
@@ -529,7 +529,7 @@ void HostConnection::view_did_present_frame_in_remote_layer(u64, Gfx::IntSize, d
 {
 }
 
-void HostConnection::view_did_take_frame_snapshot(u64, u64, Optional<Gfx::ShareableBitmap> snapshot)
+void HostConnection::view_did_take_frame_snapshot(u64, u64, Optional<Gfx::ShareableBitmap>)
 {
 }
 
@@ -747,7 +747,7 @@ void HostConnection::view_picture_in_picture_control_activated(u64, Compositing:
 {
 }
 
-void HostConnection::view_find_in_page(u64, size_t, Optional<size_t> total_match_count)
+void HostConnection::view_find_in_page(u64, size_t, Optional<size_t>)
 {
 }
 

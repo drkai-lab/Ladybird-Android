@@ -10,6 +10,7 @@
 #include <AK/HashMap.h>
 #include <AK/JsonObject.h>
 #include <AK/NonnullOwnPtr.h>
+#include <AK/kmalloc.h>
 #include <AK/StringView.h>
 #include <AK/Utf16String.h>
 #include <Hub/HubClientEndpoint.h>
@@ -27,6 +28,8 @@ class HostConnection;
 // the Qt UI's Ladybird::RemoteView, minus everything Qt- or chrome-specific.
 class ViewHost {
 public:
+    AK_ALLOC_WITH_KMALLOC;
+
     // Makes a new view in the Hub and adopts the Hub's answer as the state.
     static ErrorOr<NonnullOwnPtr<ViewHost>> create(HostConnection&, Hub::NewViewRequest, ControlChannel&, FrameBridge&);
     // Adopts a view the Hub made of its own accord (view_open_new_view).

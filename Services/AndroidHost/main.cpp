@@ -185,8 +185,8 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
     };
     auto announce_new_view = [&](AndroidHost::ViewHost& view) {
         JsonObject event;
-        event.set("event", "new_view");
-        event.set("view", static_cast<i64>(view.view_id()));
+        event.set("event"sv, "new_view"sv);
+        event.set("view"sv, static_cast<i64>(view.view_id()));
         send_event(event);
         view.set_state(view.state());
     };
@@ -207,13 +207,13 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
 
     connection->on_hub_death = [&] {
         JsonObject event;
-        event.set("event", "hub_died");
+        event.set("event"sv, "hub_died"sv);
         send_event(event);
     };
     connection->on_open_url_in_new_tab = [&](URL::URL const& url) {
         JsonObject event;
-        event.set("event", "open_tab");
-        event.set("url", url.serialize());
+        event.set("event"sv, "open_tab"sv);
+        event.set("url"sv, url.serialize());
         send_event(event);
     };
     connection->on_new_view = [&](u64 view_id, Hub::ViewState state, Web::HTML::ActivateTab) {
@@ -308,14 +308,12 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
             auto delta_y = command.get_double_with_precision_loss("dy"sv).value_or(0);
             auto phase_text = string_field("phase"sv);
             auto phase = Web::ScrollGesturePhase::None;
-            if (phase_text == "began"sv)
-                phase = Web::ScrollGesturePhase::Began;
-            else if (phase_text == "changed"sv)
-                phase = Web::ScrollGesturePhase::Changed;
-            else if (phase_text == "ended"sv)
+            if (phase_text == "began"sv || phase_text == "changed"sv)
+                phase = Web::ScrollGesturePhase::Ongoing;
+            else if (phase_text == "momentum"sv)
+                phase = Web::ScrollGesturePhase::Momentum;
+            else if (phase_text == "ended"sv || phase_text == "cancelled"sv)
                 phase = Web::ScrollGesturePhase::Ended;
-            else if (phase_text == "cancelled"sv)
-                phase = Web::ScrollGesturePhase::Cancelled;
             view->enqueue_scroll(device_pixel_point(x, y), delta_x, delta_y, phase);
         } else if (command_name == "pinch"sv) {
             auto x = command.get_i32("x"sv).value_or(0);
