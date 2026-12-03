@@ -46,7 +46,8 @@ ErrorOr<NonnullOwnPtr<ControlChannel>> ControlChannel::connect_to_app(StringView
     sockaddr_un address {};
     address.sun_family = AF_LOCAL;
     address.sun_path[0] = '\0';
-    name.copy_characters_to_buffer(address.sun_path + 1, sizeof(address.sun_path) - 1);
+    if (!name.copy_characters_to_buffer(address.sun_path + 1, sizeof(address.sun_path) - 1))
+        return Error::from_string_literal("Socket name does not fit the address buffer");
     auto address_length = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + name.length());
     if (::connect(fd, bit_cast<sockaddr const*>(&address), address_length) < 0)
         return Error::from_errno(errno);
@@ -121,7 +122,7 @@ void ControlChannel::on_ready_to_read()
         m_receive_buffer = move(remaining);
         if (line.is_empty())
             continue;
-        auto value = JsonParser { line }.parse();
+        auto value = JsonParser::parse(line);
         if (value.is_error() || !value.value().is_object()) {
             dbgln("AndroidHost: ignoring malformed control message: {}", line);
             continue;
