@@ -134,6 +134,15 @@ class LibWebHost(private val context: Context, private val listener: Listener) {
         env["SSL_CERT_FILE"] = ca.absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
         env["RUST_BACKTRACE"] = "1"
+        // One JIT compile thread only. Every compile thread keeps four
+        // 16 GiB address-space reservations of its own (the LibJS JIT's
+        // scratch zones), and the automatic count — one per core, up to
+        // eight — asks for more address space than a phone has: the
+        // reservation fails and the engine dies with "mapping address
+        // space for a column failed". One thread keeps the JIT and
+        // bounds its reservations to a size a 39-bit address space
+        // shrugs off.
+        env["LIBJS_JIT"] = "compile-threads=1"
         process = builder.start()
     }
 
