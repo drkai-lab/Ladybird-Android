@@ -70,18 +70,28 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
             setOnClickListener { shareLog() }
         }
         titleView = TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             text = getString(R.string.libweb_connecting)
         }
+        // The buttons ride in their own row, inside a horizontal
+        // scroller, so they can never crowd the title off the screen
+        // the way four buttons plus a long title did.
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(backButton)
             addView(forwardButton)
             addView(reloadButton)
             addView(logButton)
-            addView(titleView)
+        }
+        val barScroll = android.widget.HorizontalScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            addView(bar)
         }
 
         imageView = ImageView(this).apply {
@@ -93,7 +103,8 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(bar)
+            addView(barScroll)
+            addView(titleView)
             addView(imageView)
         }
         setContentView(root)
