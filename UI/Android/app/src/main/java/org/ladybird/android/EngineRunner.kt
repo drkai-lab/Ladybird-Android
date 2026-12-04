@@ -130,9 +130,6 @@ object EngineRunner {
         env["SSL_CERT_FILE"] = ca.absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
         env["RUST_BACKTRACE"] = "1"
-        // See LibWebHost: the JIT's per-thread scratch reservations do
-        // not fit a phone's address space at the automatic thread count.
-        env["LIBJS_JIT"] = "compile-threads=1"
 
         val started = SystemClock.elapsedRealtime()
         val process = try {
