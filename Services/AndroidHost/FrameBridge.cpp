@@ -41,7 +41,8 @@ ErrorOr<void> FrameBridge::recreate_slots(Gfx::IntSize size)
         m_fd = -1;
     }
 
-    // Slots are tightly packed BGRA8888: stride is exactly the width in pixels.
+    // Slots are tightly packed RGBA8888 (publish_frame swaps the store's
+    // BGRA into this order): stride is exactly the width in pixels.
     size_t stride = static_cast<size_t>(size.width()) * sizeof(u32);
     m_slot_bytes = stride * static_cast<size_t>(size.height());
     size_t total_size = m_slot_bytes * slot_count;
@@ -77,8 +78,8 @@ void FrameBridge::publish_frame(Gfx::Bitmap const& bitmap, Gfx::IntSize size, do
         return;
 
     if (!m_warned_about_format && bitmap.format() != Gfx::BitmapFormat::BGRA8888 && bitmap.format() != Gfx::BitmapFormat::BGRx8888) {
-        // The app wraps slots as ARGB_8888 bitmaps, whose memory layout is
-        // BGRA. Anything else would come out with swapped channels.
+        // The copy below assumes a BGRA/BGRx source. Anything else would
+        // come out with the wrong channels entirely.
         warnln("AndroidHost: backing store bitmap format {} is not BGRA; colors will be wrong", static_cast<int>(bitmap.format()));
         m_warned_about_format = true;
     }
@@ -94,8 +95,22 @@ void FrameBridge::publish_frame(Gfx::Bitmap const& bitmap, Gfx::IntSize size, do
     int height = min(size.height(), bitmap.height());
     size_t stride = static_cast<size_t>(m_slot_size.width()) * sizeof(u32);
     u8* slot = m_mapping + static_cast<size_t>(m_next_slot) * m_slot_bytes;
-    for (int y = 0; y < height; ++y)
-        memcpy(slot + static_cast<size_t>(y) * stride, bitmap.scanline_u8(y), static_cast<size_t>(width) * sizeof(u32));
+    // The store is BGRA in memory; the app reads the slots into an
+    // ARGB_8888 bitmap, which comes out with red and blue exchanged
+    // (verified on a phone: DuckDuckGo's red circle painted blue).
+    // Swap the two channels here so the app sees RGBA order.
+    for (int y = 0; y < height; ++y) {
+        auto const* source = bitmap.scanline_u8(y);
+        u8* destination = slot + static_cast<size_t>(y) * stride;
+        for (int x = 0; x < width; ++x) {
+            destination[0] = source[2];
+            destination[1] = source[1];
+            destination[2] = source[0];
+            destination[3] = source[3];
+            source += sizeof(u32);
+            destination += sizeof(u32);
+        }
+    }
 
     JsonObject frame;
     frame.set("event"sv, "frame"sv);
