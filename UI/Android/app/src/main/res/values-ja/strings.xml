@@ -51,6 +51,8 @@
     <string name="libweb_connecting">LibWebを起動しています…</string>
     <string name="libweb_hub_died">LibWebが終了しました</string>
     <string name="libweb_page_crashed">このページはLibWebでクラッシュしました</string>
+    <string name="libweb_share_log">ログを送る</string>
+    <string name="libweb_log_empty">ログがまだありません</string>
     <string name="libweb_back">戻る</string>
     <string name="libweb_forward">進む</string>
     <string name="libweb_reload">再読み込み</string>

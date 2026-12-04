@@ -55,6 +55,8 @@
     <string name="libweb_connecting">Starting LibWeb…</string>
     <string name="libweb_hub_died">LibWeb stopped</string>
     <string name="libweb_page_crashed">This page crashed in LibWeb</string>
+    <string name="libweb_share_log">Share log</string>
+    <string name="libweb_log_empty">No log yet</string>
     <string name="libweb_back">Back</string>
     <string name="libweb_forward">Forward</string>
     <string name="libweb_reload">Reload</string>

@@ -137,6 +137,12 @@ class LibWebHost(private val context: Context, private val listener: Listener) {
         process = builder.start()
     }
 
+    /** Where the view host's output (and the engine processes' output,
+     *  which inherits it) is written. Shared with the user from the
+     *  LibWeb screen when a page crashes, so the failure can be reported
+     *  without a debugger connection. */
+    fun hostLogFile(): File = File(context.cacheDir, "libweb-host.log")
+
     fun close() {
         closed = true
         send(JSONObject().put("cmd", "quit"))

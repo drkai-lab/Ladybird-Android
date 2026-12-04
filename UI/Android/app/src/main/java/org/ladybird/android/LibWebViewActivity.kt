@@ -65,6 +65,10 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
             text = getString(R.string.libweb_reload)
             setOnClickListener { host.reload() }
         }
+        val logButton = Button(this).apply {
+            text = getString(R.string.libweb_share_log)
+            setOnClickListener { shareLog() }
+        }
         titleView = TextView(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             maxLines = 1
@@ -76,6 +80,7 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
             addView(backButton)
             addView(forwardButton)
             addView(reloadButton)
+            addView(logButton)
             addView(titleView)
         }
 
@@ -229,6 +234,10 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
 
     override fun onPageCrashed() {
         Toast.makeText(this, getString(R.string.libweb_page_crashed), Toast.LENGTH_LONG).show()
+        // The engine's own words about the crash are in the host log;
+        // offer them to the user right away so the failure can be sent
+        // on without a debugger connection.
+        shareLog()
     }
 
     override fun onViewClosed(viewId: Long) {
@@ -237,6 +246,31 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
 
     override fun onHubDied() {
         Toast.makeText(this, getString(R.string.libweb_hub_died), Toast.LENGTH_LONG).show()
-        finish()
+        shareLog()
+    }
+
+    /**
+     * Hands the tail of the LibWeb host log to the system share sheet.
+     * The log is the only place the engine explains itself on a phone,
+     * and there is no debugger attached out in the world, so the test
+     * builds carry this escape hatch.
+     */
+    private fun shareLog() {
+        val text = try {
+            val file = host.hostLogFile()
+            if (file.isFile) file.readText().takeLast(32_000) else ""
+        } catch (e: Exception) {
+            ""
+        }
+        if (text.isBlank()) {
+            Toast.makeText(this, getString(R.string.libweb_log_empty), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "LadyBird-KAI LibWeb log")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.libweb_share_log)))
     }
 }
