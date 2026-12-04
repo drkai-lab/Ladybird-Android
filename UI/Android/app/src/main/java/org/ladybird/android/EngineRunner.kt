@@ -86,6 +86,39 @@ object EngineRunner {
     }
 
     /**
+     * The engine's font setup. The engine itself ships only a Latin
+     * font, so left alone it draws every other script as empty boxes.
+     * The app carries Noto Sans JP and Noto Naskh Arabic (both under
+     * the SIL Open Font License 1.1), unpacks them once, and writes a
+     * fontconfig file pointing at them; the engine processes read it
+     * through FONTCONFIG_FILE, which they inherit from the app.
+     */
+    internal fun ensureFontConfig(context: Context, home: File): File {
+        val fontsDir = File(context.filesDir, "engine-fonts").apply { mkdirs() }
+        for (name in context.assets.list("fonts") ?: emptyArray()) {
+            val target = File(fontsDir, name)
+            if (!target.exists()) {
+                context.assets.open("fonts/$name").use { input ->
+                    target.outputStream().use { input.copyTo(it) }
+                }
+            }
+        }
+        val cacheDir = File(home, "cache/fontconfig").apply { mkdirs() }
+        val config = File(home, "fonts.conf")
+        config.writeText(
+            """
+            <?xml version="1.0"?>
+            <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+            <fontconfig>
+              <dir>${fontsDir.absolutePath}</dir>
+              <cachedir>${cacheDir.absolutePath}</cachedir>
+            </fontconfig>
+            """.trimIndent() + "\n"
+        )
+        return config
+    }
+
+    /**
      * Render [url] with the bundled LibWeb engine and return the
      * screenshot. Blocking (the hub takes several seconds); call
      * from a background thread.
@@ -128,6 +161,7 @@ object EngineRunner {
         env["XDG_RUNTIME_DIR"] = runtime.absolutePath
         env["TMPDIR"] = tmp.absolutePath
         env["SSL_CERT_FILE"] = ca.absolutePath
+        env["FONTCONFIG_FILE"] = ensureFontConfig(context, home).absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
         env["RUST_BACKTRACE"] = "1"
 

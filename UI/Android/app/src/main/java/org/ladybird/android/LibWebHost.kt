@@ -132,6 +132,7 @@ class LibWebHost(private val context: Context, private val listener: Listener) {
         env["XDG_RUNTIME_DIR"] = runtime.absolutePath
         env["TMPDIR"] = tmp.absolutePath
         env["SSL_CERT_FILE"] = ca.absolutePath
+        env["FONTCONFIG_FILE"] = EngineRunner.ensureFontConfig(context, home).absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
         env["RUST_BACKTRACE"] = "1"
         process = builder.start()
@@ -188,6 +189,14 @@ class LibWebHost(private val context: Context, private val listener: Listener) {
     fun commitText(text: String) = send(JSONObject().put("cmd", "commit_text").put("text", text))
 
     private fun send(message: JSONObject) {
+        // Diagnostic mirror (kept while input on the live view is being
+        // brought up): every command is also appended to the host log,
+        // so a log the user shares shows whether a command left the app
+        // at all, and with what in it.
+        try {
+            hostLogFile().appendText("app: $message\n")
+        } catch (_: Exception) {
+        }
         val target = socket ?: return
         val bytes = (message.toString() + "\n").toByteArray(Charsets.UTF_8)
         synchronized(sendLock) {
