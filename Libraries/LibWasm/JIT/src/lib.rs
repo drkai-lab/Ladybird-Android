@@ -133,7 +133,13 @@ impl CodeMemory {
     /// The most bytes that the work data of the assembler can take. It is address space, which costs nothing before
     /// it is used, and it is far above what the largest function body that the parser accepts (7,654,321 bytes) takes,
     /// even one that is all `br_table` targets.
+    #[cfg(not(target_os = "android"))]
     const MAX_WORK_BYTES: usize = 1 << 34;
+    /// Android's 39-bit user address space (512 GiB for the whole process) cannot hand out reservations of
+    /// the desktop size; see the parse work zone in LibJS, which is capped for the same reason. 1 GiB keeps
+    /// the same "far above the largest input" property there.
+    #[cfg(target_os = "android")]
+    const MAX_WORK_BYTES: usize = 1 << 30;
 
     pub fn new() -> Self {
         Self {
