@@ -19,6 +19,7 @@
     <string name="menu_check_update">Check for updates</string>
     <string name="menu_share_mark">Share bookmark (YouTube)</string>
     <string name="menu_libweb">Open with LibWeb (experimental)</string>
+    <string name="menu_libweb_log">Share LibWeb log</string>
 
     <!-- Main screen -->
     <string name="news_button">Google News</string>

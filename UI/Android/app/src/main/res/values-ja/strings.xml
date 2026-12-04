@@ -15,6 +15,7 @@
     <string name="menu_check_update">アップデートを確認</string>
     <string name="menu_share_mark">しおりを共有（YouTube）</string>
     <string name="menu_libweb">LibWebで開く（試験）</string>
+    <string name="menu_libweb_log">LibWebのログを送る</string>
 
     <!-- Main screen -->
     <string name="news_button">Google ニュース</string>

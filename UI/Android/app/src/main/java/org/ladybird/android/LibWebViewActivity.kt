@@ -108,6 +108,16 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
             addView(imageView)
         }
         setContentView(root)
+        // Keep the bar clear of the status bar. Without insets the
+        // buttons draw underneath it, where the system eats the
+        // touches — the Share log button looked present but was dead.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
         installGestures()
 
         host = LibWebHost(this, this)

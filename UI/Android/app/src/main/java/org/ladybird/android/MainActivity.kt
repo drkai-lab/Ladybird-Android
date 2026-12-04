@@ -150,6 +150,7 @@ class MainActivity : AppCompatActivity() {
         const val MENU_CHECK_UPDATE = 10
         const val MENU_SHARE_MARK = 11
         const val MENU_LIBWEB = 12
+        const val MENU_LIBWEB_LOG = 13
 
         // --- Extension ports (bookmark/timestamp sharing) ---
 
@@ -983,6 +984,7 @@ class MainActivity : AppCompatActivity() {
         menu.menu.add(0, MENU_CHECK_UPDATE, 8, getString(R.string.menu_check_update))
         menu.menu.add(0, MENU_SHARE_MARK, 9, getString(R.string.menu_share_mark))
         menu.menu.add(0, MENU_LIBWEB, 10, getString(R.string.menu_libweb))
+        menu.menu.add(0, MENU_LIBWEB_LOG, 11, getString(R.string.menu_libweb_log))
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 MENU_NEW_TAB -> openNewTab(START_URL)
@@ -1041,6 +1043,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 MENU_SHARE_MARK -> shareTimestampLink()
                 MENU_LIBWEB -> openWithLibWeb()
+                MENU_LIBWEB_LOG -> shareLibWebLog()
             }
             true
         }
@@ -1062,6 +1065,30 @@ class MainActivity : AppCompatActivity() {
         } else {
             openWithLibWebScreenshot(url)
         }
+    }
+
+    /**
+     * Share the LibWeb host log from here as well as from the LibWeb
+     * screen itself: when that screen is the thing being debugged,
+     * its own button may be the thing that is broken.
+     */
+    private fun shareLibWebLog() {
+        val text = try {
+            val file = java.io.File(cacheDir, "libweb-host.log")
+            if (file.isFile) file.readText().takeLast(32_000) else ""
+        } catch (e: Exception) {
+            ""
+        }
+        if (text.isBlank()) {
+            Toast.makeText(this, getString(R.string.libweb_log_empty), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "LadyBird-KAI LibWeb log")
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.menu_libweb_log)))
     }
 
     /**
