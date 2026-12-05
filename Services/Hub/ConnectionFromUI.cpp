@@ -117,7 +117,9 @@ void ConnectionFromUI::view_enqueue_key_event(u64 view_id, u64 input_id, Web::Ke
 
 void ConnectionFromUI::view_enqueue_mouse_event(u64 view_id, u64 input_id, Web::MouseEvent event)
 {
-    if (auto* view = find_view(view_id))
+    auto* view = find_view(view_id);
+    warnln("Hub: mouse event for view {} (found: {}) type {}", view_id, view != nullptr, static_cast<int>(event.type));
+    if (view)
         enqueue_input_from_ui(*view, input_id, move(event));
 }
 

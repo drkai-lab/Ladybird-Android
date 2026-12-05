@@ -300,6 +300,7 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
             auto action = string_field("action"sv);
             auto x = command.get_i32("x"sv).value_or(0);
             auto y = command.get_i32("y"sv).value_or(0);
+            warnln("AndroidHost: touch {} at {},{} on view {}", action, x, y, target_view_id);
             view->enqueue_touch(action, device_pixel_point(x, y));
         } else if (command_name == "scroll"sv) {
             auto x = command.get_i32("x"sv).value_or(0);

@@ -1075,7 +1075,12 @@ class MainActivity : AppCompatActivity() {
     private fun shareLibWebLog() {
         val text = try {
             val file = java.io.File(cacheDir, "libweb-host.log")
-            if (file.isFile) file.readText().takeLast(32_000) else ""
+            val full = if (file.isFile) file.readText() else ""
+            if (full.length > 32_000) {
+                full.take(6_000) + "\n…[snip]…\n" + full.takeLast(25_000)
+            } else {
+                full
+            }
         } catch (e: Exception) {
             ""
         }

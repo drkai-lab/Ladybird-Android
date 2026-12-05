@@ -997,6 +997,9 @@ void ConnectionFromClient::key_event(Web::PageId page_id, Web::KeyEvent event)
 
 void ConnectionFromClient::mouse_event(Web::PageId page_id, Web::MouseEvent event)
 {
+    static int logged_mouse_events = 0;
+    if (logged_mouse_events++ < 50)
+        warnln("WebContent: mouse event for page {} type {}", page_id, static_cast<int>(event.type));
     enqueue_mouse_event(page_id, {}, move(event));
 }
 
@@ -1133,6 +1136,7 @@ void ConnectionFromClient::enqueue_input_event(Web::QueuedInputEvent event)
     auto page_id = event.page_id;
     auto page = m_page_host->page(page_id);
     if (!page.has_value()) {
+        warnln("WebContent: dropping input event, no page {}", page_id);
         async_did_finish_handling_input_event(page_id, Web::input_event_id(event.event), Web::EventResult::Dropped);
         return;
     }

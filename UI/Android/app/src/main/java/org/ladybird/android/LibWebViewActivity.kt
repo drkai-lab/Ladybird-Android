@@ -279,7 +279,14 @@ class LibWebViewActivity : AppCompatActivity(), LibWebHost.Listener {
     private fun shareLog() {
         val text = try {
             val file = host.hostLogFile()
-            if (file.isFile) file.readText().takeLast(32_000) else ""
+            val full = if (file.isFile) file.readText() else ""
+            // Head and tail both matter: the head carries startup
+            // (font setup, host launch), the tail the latest session.
+            if (full.length > 32_000) {
+                full.take(6_000) + "\n…[snip]…\n" + full.takeLast(25_000)
+            } else {
+                full
+            }
         } catch (e: Exception) {
             ""
         }
