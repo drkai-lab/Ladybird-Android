@@ -9,8 +9,11 @@
  * SPDX-License-Identifier: BSD-2-Clause
  */
 
+#include <AK/ByteString.h>
 #include <AK/Debug.h>
 #include <AK/JsonArray.h>
+#include <cstdio>
+#include <cstdlib>
 #include <AK/JsonObject.h>
 #include <AK/Math.h>
 #include <AK/OwnPtr.h>
@@ -995,11 +998,27 @@ void ConnectionFromClient::key_event(Web::PageId page_id, Web::KeyEvent event)
     enqueue_input_event({ page_id, move(event), {}, {} });
 }
 
+// Diagnostic (input path): append a marker line straight to the app's
+// log file, whose path arrives in the environment. The engine
+// processes' stderr is not reaching that file on Android, so the
+// markers take the direct route instead.
+static void input_debug_log(ByteString const& message)
+{
+    auto* path = getenv("LADYBIRD_INPUT_DEBUG_LOG");
+    if (!path || !*path)
+        return;
+    if (auto* file = fopen(path, "a")) {
+        fputs(message.characters(), file);
+        fputc('\n', file);
+        fclose(file);
+    }
+}
+
 void ConnectionFromClient::mouse_event(Web::PageId page_id, Web::MouseEvent event)
 {
     static int logged_mouse_events = 0;
     if (logged_mouse_events++ < 50)
-        warnln("WebContent: mouse event for page {} type {}", page_id, static_cast<int>(event.type));
+        input_debug_log(ByteString::formatted("wc: mouse type {}", static_cast<int>(event.type)));
     enqueue_mouse_event(page_id, {}, move(event));
 }
 
@@ -1136,7 +1155,7 @@ void ConnectionFromClient::enqueue_input_event(Web::QueuedInputEvent event)
     auto page_id = event.page_id;
     auto page = m_page_host->page(page_id);
     if (!page.has_value()) {
-        warnln("WebContent: dropping input event, no page {}", page_id);
+        input_debug_log(ByteString::formatted("wc: dropping input event, no page {}", page_id));
         async_did_finish_handling_input_event(page_id, Web::input_event_id(event.event), Web::EventResult::Dropped);
         return;
     }

@@ -16,8 +16,11 @@
 // Command line: the host's own options come first, then "--", then whatever
 // the app wants passed on to the Hub (profile paths and the like).
 
+#include <AK/ByteString.h>
 #include <AK/Hex.h>
 #include <AK/JsonObject.h>
+#include <cstdio>
+#include <cstdlib>
 #include <AndroidHost/ControlChannel.h>
 #include <AndroidHost/FrameBridge.h>
 #include <AndroidHost/HostConnection.h>
@@ -55,6 +58,22 @@ Web::DevicePixelSize device_pixel_size(i32 width, i32 height)
 Web::DevicePixelPoint device_pixel_point(i32 x, i32 y)
 {
     return { Web::DevicePixels(x), Web::DevicePixels(y) };
+}
+
+// Diagnostic (input path): append a marker line straight to the app's
+// log file, whose path arrives in the environment. The engine
+// processes' stderr is not reaching that file on Android, so the
+// markers take the direct route instead.
+static void input_debug_log(ByteString const& message)
+{
+    auto* path = getenv("LADYBIRD_INPUT_DEBUG_LOG");
+    if (!path || !*path)
+        return;
+    if (auto* file = fopen(path, "a")) {
+        fputs(message.characters(), file);
+        fputc('\n', file);
+        fclose(file);
+    }
 }
 
 ErrorOr<HostOptions> parse_options(Main::Arguments const& arguments)
@@ -300,13 +319,16 @@ ErrorOr<int> ladybird_main(Main::Arguments arguments)
             auto action = string_field("action"sv);
             auto x = command.get_i32("x"sv).value_or(0);
             auto y = command.get_i32("y"sv).value_or(0);
-            warnln("AndroidHost: touch {} at {},{} on view {}", action, x, y, target_view_id);
+            input_debug_log(ByteString::formatted("host: touch {} at {},{} on view {}", action, x, y, target_view_id));
             view->enqueue_touch(action, device_pixel_point(x, y));
         } else if (command_name == "scroll"sv) {
             auto x = command.get_i32("x"sv).value_or(0);
             auto y = command.get_i32("y"sv).value_or(0);
             auto delta_x = command.get_double_with_precision_loss("dx"sv).value_or(0);
             auto delta_y = command.get_double_with_precision_loss("dy"sv).value_or(0);
+            static int logged_scrolls = 0;
+            if (logged_scrolls++ < 10)
+                input_debug_log(ByteString::formatted("host: scroll dy={} on view {}", delta_y, target_view_id));
             auto phase_text = string_field("phase"sv);
             auto phase = Web::ScrollGesturePhase::None;
             if (phase_text == "began"sv || phase_text == "changed"sv)

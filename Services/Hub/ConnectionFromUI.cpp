@@ -6,6 +6,9 @@
 
 #include <AK/AnyOf.h>
 #include <AK/Array.h>
+#include <AK/ByteString.h>
+#include <cstdio>
+#include <cstdlib>
 #include <Hub/Application.h>
 #include <Hub/ConnectionFromUI.h>
 #include <Hub/Proxies.h>
@@ -115,10 +118,26 @@ void ConnectionFromUI::view_enqueue_key_event(u64 view_id, u64 input_id, Web::Ke
         enqueue_input_from_ui(*view, input_id, move(event));
 }
 
+// Diagnostic (input path): append a marker line straight to the app's
+// log file, whose path arrives in the environment. The engine
+// processes' stderr is not reaching that file on Android, so the
+// markers take the direct route instead.
+static void input_debug_log(ByteString const& message)
+{
+    auto* path = getenv("LADYBIRD_INPUT_DEBUG_LOG");
+    if (!path || !*path)
+        return;
+    if (auto* file = fopen(path, "a")) {
+        fputs(message.characters(), file);
+        fputc('\n', file);
+        fclose(file);
+    }
+}
+
 void ConnectionFromUI::view_enqueue_mouse_event(u64 view_id, u64 input_id, Web::MouseEvent event)
 {
     auto* view = find_view(view_id);
-    warnln("Hub: mouse event for view {} (found: {}) type {}", view_id, view != nullptr, static_cast<int>(event.type));
+    input_debug_log(ByteString::formatted("hub: mouse type {} view {} found {}", static_cast<int>(event.type), view_id, view != nullptr));
     if (view)
         enqueue_input_from_ui(*view, input_id, move(event));
 }

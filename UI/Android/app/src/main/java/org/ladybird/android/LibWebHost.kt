@@ -133,6 +133,10 @@ class LibWebHost(private val context: Context, private val listener: Listener) {
         env["TMPDIR"] = tmp.absolutePath
         env["SSL_CERT_FILE"] = ca.absolutePath
         env["FONTCONFIG_FILE"] = EngineRunner.ensureFontConfig(context, home).absolutePath
+        // The engine processes' stderr is not reaching the log file on
+        // Android, so diagnostic markers are appended to it directly
+        // by the engine, through this path.
+        env["LADYBIRD_INPUT_DEBUG_LOG"] = logFile.absolutePath
         env["PATH"] = farm.absolutePath + ":" + (env["PATH"] ?: "")
         env["RUST_BACKTRACE"] = "1"
         process = builder.start()
