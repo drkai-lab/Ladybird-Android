@@ -1073,25 +1073,22 @@ class MainActivity : AppCompatActivity() {
      * its own button may be the thing that is broken.
      */
     private fun shareLibWebLog() {
-        val text = try {
-            val file = java.io.File(cacheDir, "libweb-host.log")
-            val full = if (file.isFile) file.readText() else ""
-            if (full.length > 32_000) {
-                full.take(6_000) + "\n…[snip]…\n" + full.takeLast(25_000)
-            } else {
-                full
-            }
-        } catch (e: Exception) {
-            ""
-        }
-        if (text.isBlank()) {
+        // Attach the file itself, not pasted text: long text shares
+        // get truncated by receiving apps, which kept cutting off
+        // exactly the lines the diagnosis needed.
+        val file = java.io.File(cacheDir, "libweb-host.log")
+        if (!file.isFile || file.length() == 0L) {
             Toast.makeText(this, getString(R.string.libweb_log_empty), Toast.LENGTH_SHORT).show()
             return
         }
+        val uri = androidx.core.content.FileProvider.getUriForFile(
+            this, "${packageName}.fileprovider", file
+        )
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, "LadyBird-KAI LibWeb log")
-            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(send, getString(R.string.menu_libweb_log)))
     }
